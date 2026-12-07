@@ -288,8 +288,15 @@ def info() -> str:
     for env_var in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "DEEPGRAM_API_KEY"):
         key = "set" if os.getenv(env_var) else "NOT set"
         lines.append(f"  {env_var}: {key}")
-    lines.append("  (system-audio capture on macOS needs BlackHole or Core Audio")
-    lines.append("   taps — see the hearing-audio-capture skill.)")
+    from hearing.requirements import capture_requirements, format_requirements
+
+    for kind, title in (
+        ("device", "live capture: BlackHole + Aggregate Device"),
+        ("tap", "live capture: Core Audio taps"),
+    ):
+        lines.append(f"  {title} (see the hearing-audio-capture skill):")
+        text = format_requirements(capture_requirements(kind))
+        lines.extend("    " + line for line in text.splitlines())
     return "\n".join(lines)
 
 

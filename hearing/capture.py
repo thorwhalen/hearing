@@ -174,10 +174,12 @@ class DeviceCapture:
     see the ``hearing-audio-capture`` skill for the Audio MIDI Setup). Reads
     multi-channel blocks and splits them into mic/system channels.
 
-    Requires ``pip install 'hearing[capture]'`` (sounddevice). Needs real audio
-    hardware to exercise; constructing it is cheap (the device opens in
-    ``astream``). For a hardware-free run of the live loop, use
-    :class:`StreamingFileCapture`.
+    Requires the ``capture`` extra (sounddevice) and, to open a real device, audio
+    hardware; constructing it is cheap (the device opens in ``astream``).
+    ``stream_factory`` swaps the device for a fake in tests; for a hardware-free run
+    of the whole live loop, use :class:`StreamingFileCapture`. What the Mac needs
+    (BlackHole, the Aggregate Device, the microphone permission) is listed by
+    :func:`hearing.requirements.capture_requirements`.
     """
 
     device: Optional[int | str] = None
@@ -186,6 +188,7 @@ class DeviceCapture:
     system_channels: Sequence[int] = (2, 3)
     sample_rate: int = 48_000
     channels_count: int = 4
+    stream_factory: Optional[Callable] = None
 
     @staticmethod
     def list_devices():  # pragma: no cover - needs sounddevice + hardware
@@ -194,27 +197,43 @@ class DeviceCapture:
 
         return sd.query_devices()
 
-    async def astream(
-        self,
-    ) -> AsyncIterator[tuple[Channel, np.ndarray]]:  # pragma: no cover
-        """Open the device and yield ``(channel, block)`` blocks until cancelled."""
-        try:
-            import sounddevice as sd
-        except ImportError as e:
-            raise ImportError(
-                "DeviceCapture needs sounddevice. Install with: pip install 'hearing[capture]'\n"
-                "and configure a BlackHole + Aggregate Device (see hearing-audio-capture). "
-                "For a hardware-free run, use StreamingFileCapture."
-            ) from e
-        loop = asyncio.get_event_loop()
-        block = max(1, int(self.block_ms / 1000 * self.sample_rate))
-        with sd.InputStream(
+    def _open_stream(self, block: int):
+        """The input stream: a context manager whose ``read(n)`` returns
+        ``(data[n, channels], overflowed)`` like ``sounddevice.InputStream``.
+
+        ``stream_factory`` is the seam: a callable taking ``(device=, channels=,
+        samplerate=, dtype=, blocksize=)``, defaulting to ``sounddevice.InputStream``.
+        """
+        factory = self.stream_factory
+        if factory is None:
+            try:
+                import sounddevice as sd
+            except ImportError as e:
+                raise ImportError(
+                    "DeviceCapture needs sounddevice: add the 'capture' extra of hearing "
+                    "(hearing[capture]) and configure a BlackHole + Aggregate Device "
+                    "(see hearing-audio-capture; hearing.requirements.capture_requirements() "
+                    "lists the steps). For a hardware-free run, use StreamingFileCapture."
+                ) from e
+            factory = sd.InputStream
+        return factory(
             device=self.device,
             channels=self.channels_count,
             samplerate=self.sample_rate,
             dtype="float32",
             blocksize=block,
-        ) as stream:
+        )
+
+    async def astream(self) -> AsyncIterator[tuple[Channel, np.ndarray]]:
+        """Open the device and yield ``(channel, block)`` blocks until cancelled.
+
+        Each ``block_ms`` block is split into the mic and system channels (mono each).
+        The stream is closed when the consumer stops (``aclose()``, cancellation, or
+        leaving an ``async for`` early).
+        """
+        loop = asyncio.get_running_loop()
+        block = max(1, int(self.block_ms / 1000 * self.sample_rate))
+        with self._open_stream(block) as stream:
             while True:
                 data, _overflowed = await loop.run_in_executor(None, stream.read, block)
                 chans = split_channels(
