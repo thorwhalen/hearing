@@ -209,6 +209,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/hearing.diarize.html">hearing.diarize</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/hearing.interfaces.html">hearing.interfaces</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/hearing.pipeline.html">hearing.pipeline</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/hearing.requirements.html">hearing.requirements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/hearing.storage.html">hearing.storage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/hearing.stt.html">hearing.stt</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/hearing.types.html">hearing.types</a></li>
@@ -456,10 +457,12 @@
 <span class="sd">    see the ``hearing-audio-capture`` skill for the Audio MIDI Setup). Reads</span>
 <span class="sd">    multi-channel blocks and splits them into mic/system channels.</span>
 
-<span class="sd">    Requires ``pip install 'hearing[capture]'`` (sounddevice). Needs real audio</span>
-<span class="sd">    hardware to exercise; constructing it is cheap (the device opens in</span>
-<span class="sd">    ``astream``). For a hardware-free run of the live loop, use</span>
-<span class="sd">    :class:`StreamingFileCapture`.</span>
+<span class="sd">    Requires the ``capture`` extra (sounddevice) and, to open a real device, audio</span>
+<span class="sd">    hardware; constructing it is cheap (the device opens in ``astream``).</span>
+<span class="sd">    ``stream_factory`` swaps the device for a fake in tests; for a hardware-free run</span>
+<span class="sd">    of the whole live loop, use :class:`StreamingFileCapture`. What the Mac needs</span>
+<span class="sd">    (BlackHole, the Aggregate Device, the microphone permission) is listed by</span>
+<span class="sd">    :func:`hearing.requirements.capture_requirements`.</span>
 <span class="sd">    """</span>
 
     <span class="n">device</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
@@ -468,6 +471,7 @@
     <span class="n">system_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
     <span class="n">sample_rate</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">48_000</span>
     <span class="n">channels_count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span>
+    <span class="n">stream_factory</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
 
 <div class="viewcode-block" id="DeviceCapture.list_devices">
 <a class="viewcode-back" href="../../_autosummary/hearing.capture.html#hearing.capture.DeviceCapture.list_devices">[docs]</a>
@@ -479,29 +483,45 @@
         <span class="k">return</span> <span class="n">sd</span><span class="o">.</span><span class="n">query_devices</span><span class="p">()</span></div>
 
 
-<div class="viewcode-block" id="DeviceCapture.astream">
-<a class="viewcode-back" href="../../_autosummary/hearing.capture.html#hearing.capture.DeviceCapture.astream">[docs]</a>
-    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">astream</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncIterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Channel</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>  <span class="c1"># pragma: no cover</span>
-<span class="w">        </span><span class="sd">"""Open the device and yield ``(channel, block)`` blocks until cancelled."""</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="kn">import</span><span class="w"> </span><span class="nn">sounddevice</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sd</span>
-        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">"DeviceCapture needs sounddevice. Install with: pip install 'hearing[capture]'</span><span class="se">\n</span><span class="s2">"</span>
-                <span class="s2">"and configure a BlackHole + Aggregate Device (see hearing-audio-capture). "</span>
-                <span class="s2">"For a hardware-free run, use StreamingFileCapture."</span>
-            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
-        <span class="n">loop</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">get_event_loop</span><span class="p">()</span>
-        <span class="n">block</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">block_ms</span> <span class="o">/</span> <span class="mi">1000</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">))</span>
-        <span class="k">with</span> <span class="n">sd</span><span class="o">.</span><span class="n">InputStream</span><span class="p">(</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_open_stream</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""The input stream: a context manager whose ``read(n)`` returns</span>
+<span class="sd">        ``(data[n, channels], overflowed)`` like ``sounddevice.InputStream``.</span>
+
+<span class="sd">        ``stream_factory`` is the seam: a callable taking ``(device=, channels=,</span>
+<span class="sd">        samplerate=, dtype=, blocksize=)``, defaulting to ``sounddevice.InputStream``.</span>
+<span class="sd">        """</span>
+        <span class="n">factory</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">stream_factory</span>
+        <span class="k">if</span> <span class="n">factory</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="kn">import</span><span class="w"> </span><span class="nn">sounddevice</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sd</span>
+            <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
+                    <span class="s2">"DeviceCapture needs sounddevice: add the 'capture' extra of hearing "</span>
+                    <span class="s2">"(hearing[capture]) and configure a BlackHole + Aggregate Device "</span>
+                    <span class="s2">"(see hearing-audio-capture; hearing.requirements.capture_requirements() "</span>
+                    <span class="s2">"lists the steps). For a hardware-free run, use StreamingFileCapture."</span>
+                <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+            <span class="n">factory</span> <span class="o">=</span> <span class="n">sd</span><span class="o">.</span><span class="n">InputStream</span>
+        <span class="k">return</span> <span class="n">factory</span><span class="p">(</span>
             <span class="n">device</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">,</span>
             <span class="n">channels</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">channels_count</span><span class="p">,</span>
             <span class="n">samplerate</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span>
             <span class="n">dtype</span><span class="o">=</span><span class="s2">"float32"</span><span class="p">,</span>
             <span class="n">blocksize</span><span class="o">=</span><span class="n">block</span><span class="p">,</span>
-        <span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
+        <span class="p">)</span>
+
+<div class="viewcode-block" id="DeviceCapture.astream">
+<a class="viewcode-back" href="../../_autosummary/hearing.capture.html#hearing.capture.DeviceCapture.astream">[docs]</a>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">astream</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncIterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Channel</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Open the device and yield ``(channel, block)`` blocks until cancelled.</span>
+
+<span class="sd">        Each ``block_ms`` block is split into the mic and system channels (mono each).</span>
+<span class="sd">        The stream is closed when the consumer stops (``aclose()``, cancellation, or</span>
+<span class="sd">        leaving an ``async for`` early).</span>
+<span class="sd">        """</span>
+        <span class="n">loop</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span>
+        <span class="n">block</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">block_ms</span> <span class="o">/</span> <span class="mi">1000</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">))</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_open_stream</span><span class="p">(</span><span class="n">block</span><span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
             <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
                 <span class="n">data</span><span class="p">,</span> <span class="n">_overflowed</span> <span class="o">=</span> <span class="k">await</span> <span class="n">loop</span><span class="o">.</span><span class="n">run_in_executor</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">stream</span><span class="o">.</span><span class="n">read</span><span class="p">,</span> <span class="n">block</span><span class="p">)</span>
                 <span class="n">chans</span> <span class="o">=</span> <span class="n">split_channels</span><span class="p">(</span>

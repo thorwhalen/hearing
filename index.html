@@ -212,6 +212,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/hearing.diarize.html">hearing.diarize</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/hearing.interfaces.html">hearing.interfaces</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/hearing.pipeline.html">hearing.pipeline</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/hearing.requirements.html">hearing.requirements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/hearing.storage.html">hearing.storage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/hearing.stt.html">hearing.stt</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/hearing.types.html">hearing.types</a></li>
@@ -377,7 +378,7 @@ hearing<span class="w"> </span>info<span class="w">                             
 </div>
 <p>Capturing from a live <strong>device</strong> (<code class="docutils literal notranslate"><span class="pre">DeviceCapture</span></code>, an Aggregate Device with mic</p>
 <ul class="simple">
-<li><p>BlackHole) is implemented but needs that hardware to verify; streaming a file works anywhere.</p></li>
+<li><p>BlackHole) is implemented and tested against a fake stream (<code class="docutils literal notranslate"><span class="pre">stream_factory</span></code> is the seam), but not yet run on a real Mac; streaming a file works anywhere. <code class="docutils literal notranslate"><span class="pre">hearing</span> <span class="pre">info</span></code> (or <code class="docutils literal notranslate"><span class="pre">hearing.requirements.capture_requirements(kind)</span></code>, a pure function) lists what a Mac needs for live capture: BlackHole (<code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">blackhole-2ch</span></code>), the Aggregate Device in Audio MIDI Setup, the microphone permission, and for the tap source macOS 14.2+ and <code class="docutils literal notranslate"><span class="pre">pcmtap</span></code>.</p></li>
 </ul>
 <p>To capture what an app plays with <strong>no virtual device</strong>, use <code class="docutils literal notranslate"><span class="pre">ProcessTapCapture</span></code> (Core Audio process taps through <a class="reference external" href="https://github.com/thorwhalen/pcmtap">pcmtap</a>, macOS 14.2+; add the <code class="docutils literal notranslate"><span class="pre">tap</span></code> extra): <code class="docutils literal notranslate"><span class="pre">hearing</span> <span class="pre">live</span> <span class="pre">--tap-app</span> <span class="pre">zoom.us</span></code> (or <code class="docutils literal notranslate"><span class="pre">--tap-app</span> <span class="pre">all</span></code> for the whole Mac). It yields the <code class="docutils literal notranslate"><span class="pre">SYSTEM</span></code> (“them”) channel only; the permission is granted once with <code class="docutils literal notranslate"><span class="pre">pcmtap</span> <span class="pre">permission</span> <span class="pre">--request</span></code>. Tested against a fake tap; not yet run against a live call.</p>
 <p><strong>Command palette (⌘K).</strong> Press ⌘K (or click the button) for a command palette — export the transcript (markdown/SRT/JSON), focus search, clear. Each command is defined once (<code class="docutils literal notranslate"><span class="pre">frontend/src/commands.ts</span></code>, the acture pattern) and also projects to an AI/MCP tool schema via <code class="docutils literal notranslate"><span class="pre">toAITools()</span></code>, so the same definition can drive the palette and an AI assistant. Run the frontend’s unit tests with <code class="docutils literal notranslate"><span class="pre">npm</span> <span class="pre">test</span></code>.</p>
@@ -455,7 +456,7 @@ hearing<span class="w"> </span>serve<span class="w">                      </span
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-11-23 21:40 UTC from <a href="https://github.com/thorwhalen/hearing/commit/a91675234851b2c63be3ca8cdec360f7279ea06b">a916752</a> (main) · hearing 0.0.18 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-07 06:28 UTC from <a href="https://github.com/thorwhalen/hearing/commit/39ad293bd066dcdda00c0f7875c5bdcb14d052c9">39ad293</a> (main) · hearing 0.0.18 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>

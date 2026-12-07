@@ -209,6 +209,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/hearing.diarize.html">hearing.diarize</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/hearing.interfaces.html">hearing.interfaces</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/hearing.pipeline.html">hearing.pipeline</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/hearing.requirements.html">hearing.requirements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/hearing.storage.html">hearing.storage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/hearing.stt.html">hearing.stt</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/hearing.types.html">hearing.types</a></li>
@@ -558,8 +559,15 @@
     <span class="k">for</span> <span class="n">env_var</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ANTHROPIC_API_KEY"</span><span class="p">,</span> <span class="s2">"OPENAI_API_KEY"</span><span class="p">,</span> <span class="s2">"DEEPGRAM_API_KEY"</span><span class="p">):</span>
         <span class="n">key</span> <span class="o">=</span> <span class="s2">"set"</span> <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="n">env_var</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"NOT set"</span>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">env_var</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"  (system-audio capture on macOS needs BlackHole or Core Audio"</span><span class="p">)</span>
-    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"   taps — see the hearing-audio-capture skill.)"</span><span class="p">)</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">hearing.requirements</span><span class="w"> </span><span class="kn">import</span> <span class="n">capture_requirements</span><span class="p">,</span> <span class="n">format_requirements</span>
+
+    <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">title</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="p">(</span><span class="s2">"device"</span><span class="p">,</span> <span class="s2">"live capture: BlackHole + Aggregate Device"</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"tap"</span><span class="p">,</span> <span class="s2">"live capture: Core Audio taps"</span><span class="p">),</span>
+    <span class="p">):</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="s2"> (see the hearing-audio-capture skill):"</span><span class="p">)</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">format_requirements</span><span class="p">(</span><span class="n">capture_requirements</span><span class="p">(</span><span class="n">kind</span><span class="p">))</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="s2">"    "</span> <span class="o">+</span> <span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span>
     <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
 
 

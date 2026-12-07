@@ -94,7 +94,7 @@ asyncio.run(main())
 
 Capturing from a live **device** (`DeviceCapture`, an Aggregate Device with mic
 
-+ BlackHole) is implemented but needs that hardware to verify; streaming a file works anywhere.
++ BlackHole) is implemented and tested against a fake stream (`stream_factory` is the seam), but not yet run on a real Mac; streaming a file works anywhere. `hearing info` (or `hearing.requirements.capture_requirements(kind)`, a pure function) lists what a Mac needs for live capture: BlackHole (`brew install blackhole-2ch`), the Aggregate Device in Audio MIDI Setup, the microphone permission, and for the tap source macOS 14.2+ and `pcmtap`.
 
 To capture what an app plays with **no virtual device**, use `ProcessTapCapture` (Core Audio process taps through [pcmtap](https://github.com/thorwhalen/pcmtap), macOS 14.2+; add the `tap` extra): `hearing live --tap-app zoom.us` (or `--tap-app all` for the whole Mac). It yields the `SYSTEM` (“them”) channel only; the permission is granted once with `pcmtap permission --request`. Tested against a fake tap; not yet run against a live call.
 

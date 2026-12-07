@@ -66,7 +66,7 @@ Yield `(channel, mono_frames)` once per channel (whole clip).
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Channel`](hearing.types.html.md#hearing.types.Channel), `ndarray`]]
 
-### *class* hearing.capture.DeviceCapture(device=None, block_ms=200, mic_channels=(0, 1), system_channels=(2, 3), sample_rate=48000, channels_count=4)
+### *class* hearing.capture.DeviceCapture(device=None, block_ms=200, mic_channels=(0, 1), system_channels=(2, 3), sample_rate=48000, channels_count=4, stream_factory=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -77,14 +77,20 @@ BlackHole (so mic and system audio land on separate, non-mixed channels —
 see the `hearing-audio-capture` skill for the Audio MIDI Setup). Reads
 multi-channel blocks and splits them into mic/system channels.
 
-Requires `pip install 'hearing[capture]'` (sounddevice). Needs real audio
-hardware to exercise; constructing it is cheap (the device opens in
-`astream`). For a hardware-free run of the live loop, use
-[`StreamingFileCapture`](#hearing.capture.StreamingFileCapture).
+Requires the `capture` extra (sounddevice) and, to open a real device, audio
+hardware; constructing it is cheap (the device opens in `astream`).
+`stream_factory` swaps the device for a fake in tests; for a hardware-free run
+of the whole live loop, use [`StreamingFileCapture`](#hearing.capture.StreamingFileCapture). What the Mac needs
+(BlackHole, the Aggregate Device, the microphone permission) is listed by
+[`hearing.requirements.capture_requirements()`](hearing.requirements.html.md#hearing.requirements.capture_requirements).
 
 #### *async* astream()
 
 Open the device and yield `(channel, block)` blocks until cancelled.
+
+Each `block_ms` block is split into the mic and system channels (mono each).
+The stream is closed when the consumer stops (`aclose()`, cancellation, or
+leaving an `async for` early).
 
 * **Return type:**
   [`AsyncIterator`](https://docs.python.org/3/library/typing.html#typing.AsyncIterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Channel`](hearing.types.html.md#hearing.types.Channel), `ndarray`]]

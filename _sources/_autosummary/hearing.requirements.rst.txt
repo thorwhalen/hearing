@@ -1,0 +1,26 @@
+hearing.requirements
+====================
+
+.. automodule:: hearing.requirements
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MIN_TAP_MACOS
+      MIN_AGGREGATE_CHANNELS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      capture_requirements
+      format_requirements
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Requirement
+   

@@ -212,6 +212,7 @@
 <li class="toctree-l3"><a class="reference internal" href="hearing.diarize.html">hearing.diarize</a></li>
 <li class="toctree-l3"><a class="reference internal" href="hearing.interfaces.html">hearing.interfaces</a></li>
 <li class="toctree-l3"><a class="reference internal" href="hearing.pipeline.html">hearing.pipeline</a></li>
+<li class="toctree-l3"><a class="reference internal" href="hearing.requirements.html">hearing.requirements</a></li>
 <li class="toctree-l3"><a class="reference internal" href="hearing.storage.html">hearing.storage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="hearing.stt.html">hearing.stt</a></li>
 <li class="toctree-l3"><a class="reference internal" href="hearing.types.html">hearing.types</a></li>
@@ -592,16 +593,19 @@ of segments). Segments carry text, span, channel, and speaker.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="hearing.pipeline.html#module-hearing.pipeline" title="hearing.pipeline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pipeline</span></code></a></p></td>
 <td><p>Pipeline assembly — compose the four concerns by dependency injection.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="hearing.storage.html#module-hearing.storage" title="hearing.storage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">storage</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="hearing.requirements.html#module-hearing.requirements" title="hearing.requirements"><code class="xref py py-obj docutils literal notranslate"><span class="pre">requirements</span></code></a></p></td>
+<td><p>What live capture needs on a Mac, as a pure function (<code class="docutils literal notranslate"><span class="pre">check_requirements</span></code> guidance).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="hearing.storage.html#module-hearing.storage" title="hearing.storage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">storage</span></code></a></p></td>
 <td><p>Transcript persistence via key-value stores (python-storage / <code class="docutils literal notranslate"><span class="pre">dol</span></code>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="hearing.stt.html#module-hearing.stt" title="hearing.stt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stt</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="hearing.stt.html#module-hearing.stt" title="hearing.stt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stt</span></code></a></p></td>
 <td><p>Speech-to-text for hearing — now backed by the scribed transcription façade.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="hearing.types.html#module-hearing.types" title="hearing.types"><code class="xref py py-obj docutils literal notranslate"><span class="pre">types</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="hearing.types.html#module-hearing.types" title="hearing.types"><code class="xref py py-obj docutils literal notranslate"><span class="pre">types</span></code></a></p></td>
 <td><p>Shared data model for the hearing pipeline.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="hearing.vad.html#module-hearing.vad" title="hearing.vad"><code class="xref py py-obj docutils literal notranslate"><span class="pre">vad</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="hearing.vad.html#module-hearing.vad" title="hearing.vad"><code class="xref py py-obj docutils literal notranslate"><span class="pre">vad</span></code></a></p></td>
 <td><p>Voice-activity detection and utterance segmentation — re-exported from scribed.</p></td>
 </tr>
 </tbody>

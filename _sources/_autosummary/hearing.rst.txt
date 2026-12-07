@@ -37,6 +37,7 @@
    http_app
    interfaces
    pipeline
+   requirements
    storage
    stt
    types

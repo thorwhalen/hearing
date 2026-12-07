@@ -13,6 +13,7 @@
 - [hearing.diarize](hearing.diarize.html.md): Diarization and speaker labelling for the hearing pipeline.
 - [hearing.interfaces](hearing.interfaces.html.md): Facade Protocols for the four pipeline concerns.
 - [hearing.pipeline](hearing.pipeline.html.md): Pipeline assembly — compose the four concerns by dependency injection.
+- [hearing.requirements](hearing.requirements.html.md): What live capture needs on a Mac, as a pure function (&#96;check_requirements&#96; guidance).
 - [hearing.storage](hearing.storage.html.md): Transcript persistence via key-value stores (python-storage / &#96;dol&#96;).
 - [hearing.stt](hearing.stt.html.md): Speech-to-text for hearing — now backed by the scribed transcription façade.
 - [hearing.types](hearing.types.html.md): Shared data model for the hearing pipeline.

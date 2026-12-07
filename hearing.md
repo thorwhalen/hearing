@@ -1,4 +1,4 @@
-> built 2026-11-23 21:40 UTC from a916752 (main) · hearing 0.0.18. Details: build_info.json
+> built 2026-12-07 06:28 UTC from 39ad293 (main) · hearing 0.0.18. Details: build_info.json
 
 # index.html.md
 
@@ -98,7 +98,7 @@ asyncio.run(main())
 
 Capturing from a live **device** (`DeviceCapture`, an Aggregate Device with mic
 
-+ BlackHole) is implemented but needs that hardware to verify; streaming a file works anywhere.
++ BlackHole) is implemented and tested against a fake stream (`stream_factory` is the seam), but not yet run on a real Mac; streaming a file works anywhere. `hearing info` (or `hearing.requirements.capture_requirements(kind)`, a pure function) lists what a Mac needs for live capture: BlackHole (`brew install blackhole-2ch`), the Aggregate Device in Audio MIDI Setup, the microphone permission, and for the tap source macOS 14.2+ and `pcmtap`.
 
 To capture what an app plays with **no virtual device**, use `ProcessTapCapture` (Core Audio process taps through [pcmtap](https://github.com/thorwhalen/pcmtap), macOS 14.2+; add the `tap` extra): `hearing live --tap-app zoom.us` (or `--tap-app all` for the whole Mac). It yields the `SYSTEM` (“them”) channel only; the permission is granted once with `pcmtap permission --request`. Tested against a fake tap; not yet run against a live call.
 
@@ -397,7 +397,7 @@ Yield `(channel, mono_frames)` once per channel (whole clip).
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Channel`](_autosummary/hearing.types.html.md#hearing.types.Channel), `ndarray`]]
 
-### *class* hearing.capture.DeviceCapture(device=None, block_ms=200, mic_channels=(0, 1), system_channels=(2, 3), sample_rate=48000, channels_count=4)
+### *class* hearing.capture.DeviceCapture(device=None, block_ms=200, mic_channels=(0, 1), system_channels=(2, 3), sample_rate=48000, channels_count=4, stream_factory=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -408,14 +408,20 @@ BlackHole (so mic and system audio land on separate, non-mixed channels —
 see the `hearing-audio-capture` skill for the Audio MIDI Setup). Reads
 multi-channel blocks and splits them into mic/system channels.
 
-Requires `pip install 'hearing[capture]'` (sounddevice). Needs real audio
-hardware to exercise; constructing it is cheap (the device opens in
-`astream`). For a hardware-free run of the live loop, use
-[`StreamingFileCapture`](_autosummary/hearing.capture.html.md#hearing.capture.StreamingFileCapture).
+Requires the `capture` extra (sounddevice) and, to open a real device, audio
+hardware; constructing it is cheap (the device opens in `astream`).
+`stream_factory` swaps the device for a fake in tests; for a hardware-free run
+of the whole live loop, use [`StreamingFileCapture`](_autosummary/hearing.capture.html.md#hearing.capture.StreamingFileCapture). What the Mac needs
+(BlackHole, the Aggregate Device, the microphone permission) is listed by
+[`hearing.requirements.capture_requirements()`](_autosummary/hearing.requirements.html.md#hearing.requirements.capture_requirements).
 
 #### *async* astream()
 
 Open the device and yield `(channel, block)` blocks until cancelled.
+
+Each `block_ms` block is split into the mic and system channels (mono each).
+The stream is closed when the consumer stops (`aclose()`, cancellation, or
+leaving an `async for` early).
 
 * **Return type:**
   [`AsyncIterator`](https://docs.python.org/3/library/typing.html#typing.AsyncIterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Channel`](_autosummary/hearing.types.html.md#hearing.types.Channel), `ndarray`]]
@@ -1190,18 +1196,19 @@ file is multi-channel, and the free “me vs them” channel-trick diarizer.
 
 ### Modules
 
-| [`agents`](_autosummary/hearing.agents.html.md#module-hearing.agents)         | The agent / "copilot" layer — the actual point of the hearing project.          |
-|---------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
-| [`capture`](_autosummary/hearing.capture.html.md#module-hearing.capture)       | Audio capture and channel handling for the hearing pipeline.                    |
-| [`cli`](_autosummary/hearing.cli.html.md#module-hearing.cli)               | Command-line interface for hearing, dispatched with `cw`.                       |
-| [`context`](_autosummary/hearing.context.html.md#module-hearing.context)       | Context stores and retrieval (RAG) for context-connected agents.                |
-| [`diarize`](_autosummary/hearing.diarize.html.md#module-hearing.diarize)       | Diarization and speaker labelling for the hearing pipeline.                     |
-| [`interfaces`](_autosummary/hearing.interfaces.html.md#module-hearing.interfaces) | Facade Protocols for the four pipeline concerns.                                |
-| [`pipeline`](_autosummary/hearing.pipeline.html.md#module-hearing.pipeline)     | Pipeline assembly — compose the four concerns by dependency injection.          |
-| [`storage`](_autosummary/hearing.storage.html.md#module-hearing.storage)       | Transcript persistence via key-value stores (python-storage / `dol`).           |
-| [`stt`](_autosummary/hearing.stt.html.md#module-hearing.stt)               | Speech-to-text for hearing — now backed by the scribed transcription façade.    |
-| [`types`](_autosummary/hearing.types.html.md#module-hearing.types)           | Shared data model for the hearing pipeline.                                     |
-| [`vad`](_autosummary/hearing.vad.html.md#module-hearing.vad)               | Voice-activity detection and utterance segmentation — re-exported from scribed. |
+| [`agents`](_autosummary/hearing.agents.html.md#module-hearing.agents)             | The agent / "copilot" layer — the actual point of the hearing project.                |
+|-------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`capture`](_autosummary/hearing.capture.html.md#module-hearing.capture)           | Audio capture and channel handling for the hearing pipeline.                          |
+| [`cli`](_autosummary/hearing.cli.html.md#module-hearing.cli)                   | Command-line interface for hearing, dispatched with `cw`.                             |
+| [`context`](_autosummary/hearing.context.html.md#module-hearing.context)           | Context stores and retrieval (RAG) for context-connected agents.                      |
+| [`diarize`](_autosummary/hearing.diarize.html.md#module-hearing.diarize)           | Diarization and speaker labelling for the hearing pipeline.                           |
+| [`interfaces`](_autosummary/hearing.interfaces.html.md#module-hearing.interfaces)     | Facade Protocols for the four pipeline concerns.                                      |
+| [`pipeline`](_autosummary/hearing.pipeline.html.md#module-hearing.pipeline)         | Pipeline assembly — compose the four concerns by dependency injection.                |
+| [`requirements`](_autosummary/hearing.requirements.html.md#module-hearing.requirements) | What live capture needs on a Mac, as a pure function (`check_requirements` guidance). |
+| [`storage`](_autosummary/hearing.storage.html.md#module-hearing.storage)           | Transcript persistence via key-value stores (python-storage / `dol`).                 |
+| [`stt`](_autosummary/hearing.stt.html.md#module-hearing.stt)                   | Speech-to-text for hearing — now backed by the scribed transcription façade.          |
+| [`types`](_autosummary/hearing.types.html.md#module-hearing.types)               | Shared data model for the hearing pipeline.                                           |
+| [`vad`](_autosummary/hearing.vad.html.md#module-hearing.vad)                   | Voice-activity detection and utterance segmentation — re-exported from scribed.       |
 
 
 # _autosummary/hearing.interfaces.html.md
@@ -1405,6 +1412,94 @@ file is multi-channel, and the free “me vs them” channel-trick diarizer.
 * **Returns:**
   A `Transcript` (iterable/len-able, so it stands in for a sequence
   of segments). Segments carry text, span, channel, and speaker.
+
+
+# _autosummary/hearing.requirements.html.md
+
+# hearing.requirements
+
+What live capture needs on a Mac, as a pure function (`check_requirements` guidance).
+
+[`capture_requirements()`](_autosummary/hearing.requirements.html.md#hearing.requirements.capture_requirements) answers “can this machine capture mic + system audio, and if
+not, what do I do?” without opening a device: every fact about the machine is a keyword
+argument with a default read from the real system, so a test (or a remote check) passes
+its own. Each [`Requirement`](_autosummary/hearing.requirements.html.md#hearing.requirements.Requirement) is `ok` (`True`), missing (`False`), or
+`None` when it cannot be checked from here (the microphone permission), and carries the
+fix in words and, where there is one, a command.
+
+Two sources are covered: `"device"` (a BlackHole + Aggregate Device read through
+`sounddevice`, [`hearing.capture.DeviceCapture`](_autosummary/hearing.capture.html.md#hearing.capture.DeviceCapture)) and `"tap"` (Core Audio process
+taps through `pcmtap`, [`hearing.capture.ProcessTapCapture`](_autosummary/hearing.capture.html.md#hearing.capture.ProcessTapCapture), macOS 14.2+).
+ScreenCaptureKit is deliberately not offered from Python (PyObjC SCK fails with -3805).
+
+### Module Attributes
+
+| [`MIN_TAP_MACOS`](_autosummary/hearing.requirements.html.md#hearing.requirements.MIN_TAP_MACOS)          | The macOS release that introduced Core Audio process taps.   |
+|-------------------------------------------------------------------------|--------------------------------------------------------------|
+| [`MIN_AGGREGATE_CHANNELS`](_autosummary/hearing.requirements.html.md#hearing.requirements.MIN_AGGREGATE_CHANNELS) | mic on 0-1, system audio (BlackHole 2ch) on 2-3.             |
+
+### Functions
+
+| [`capture_requirements`](_autosummary/hearing.requirements.html.md#hearing.requirements.capture_requirements)([kind, system, ...])   | The requirements of live capture `kind` on this machine, in the order to fix them.   |
+|----------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`format_requirements`](_autosummary/hearing.requirements.html.md#hearing.requirements.format_requirements)(requirements)           | The requirements as text: `[x]` met, `[ ]` missing, `[?]` cannot be checked here.    |
+
+### Classes
+
+| [`Requirement`](_autosummary/hearing.requirements.html.md#hearing.requirements.Requirement)(name, ok, message[, fix])   | One thing live capture needs: `ok` is `True`/`False`, or `None` when unknown.   |
+|------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
+
+### hearing.requirements.MIN_AGGREGATE_CHANNELS *= 4*
+
+mic on 0-1, system audio (BlackHole 2ch) on 2-3.
+
+* **Type:**
+  Input channels an aggregate device needs
+
+### hearing.requirements.MIN_TAP_MACOS *= (14, 2)*
+
+The macOS release that introduced Core Audio process taps.
+
+### *class* hearing.requirements.Requirement(name, ok, message, fix=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One thing live capture needs: `ok` is `True`/`False`, or `None` when unknown.
+
+### hearing.requirements.capture_requirements(kind='device', \*, system=None, mac_version=None, has_module=<function \_has_module>, devices=None)
+
+The requirements of live capture `kind` on this machine, in the order to fix them.
+
+* **Parameters:**
+  * **kind** ([`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'device'`, `'tap'`]) – `"device"` (BlackHole + Aggregate Device) or `"tap"` (Core Audio taps).
+  * **system** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – `platform.system()` (default: this machine’s).
+  * **mac_version** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – `platform.mac_ver()[0]` such as `"14.4.1"` (default: this machine’s).
+  * **has_module** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]) – `name -> bool`, whether a module is importable (default: `find_spec`).
+  * **devices** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)]]) – the audio devices, as `sounddevice.query_devices()` lists them (dicts
+    with `name` and `max_input_channels`). Default: ask `sounddevice` if it
+    is installed; when unavailable the device checks report `None` (unknown).
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Requirement`](_autosummary/hearing.requirements.html.md#hearing.requirements.Requirement)]
+* **Returns:**
+  One [`Requirement`](_autosummary/hearing.requirements.html.md#hearing.requirements.Requirement) per need. Nothing is opened, installed or changed.
+
+```pycon
+>>> reqs = capture_requirements("tap", system="Linux")
+>>> [(r.name, r.ok) for r in reqs]
+[('macOS', False)]
+>>> reqs = capture_requirements(
+...     "tap", system="Darwin", mac_version="13.6", has_module=lambda m: True
+... )
+>>> [(r.name, r.ok) for r in reqs]
+[('macOS', True), ('macOS 14.2 or later', False), ('pcmtap', True), ('System Audio Recording permission', None)]
+```
+
+### hearing.requirements.format_requirements(requirements)
+
+The requirements as text: `[x]` met, `[ ]` missing, `[?]` cannot be checked here.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/hearing.storage.html.md
@@ -1974,16 +2069,18 @@ rate of the incoming blocks (used only for the ms arithmetic).
 
 # About this build
 
-This documentation was built on **2026-11-23 21:40 UTC** from commit <a href="https://github.com/thorwhalen/hearing/commit/a91675234851b2c63be3ca8cdec360f7279ea06b"><code>a916752</code></a> on branch <code>main</code>, for **hearing 0.0.18** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 06:28 UTC** from commit <a href="https://github.com/thorwhalen/hearing/commit/39ad293bd066dcdda00c0f7875c5bdcb14d052c9"><code>39ad293</code></a> on branch <code>main</code>, for **hearing 0.0.18** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.18) is behind the latest release on PyPI (0.0.19): `pip install hearing` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                           |
 |---------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/hearing/commit/a91675234851b2c63be3ca8cdec360f7279ea06b"><code>a91675234851b2c63be3ca8cdec360f7279ea06b</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/hearing/commit/39ad293bd066dcdda00c0f7875c5bdcb14d052c9"><code>39ad293bd066dcdda00c0f7875c5bdcb14d052c9</code></a> |
 | Branch              | <code>main</code>                                                                                                                                         |
 | Tags at this commit | none                                                                                                                                                      |
 | Working tree        | clean                                                                                                                                                     |
@@ -1994,15 +2091,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/hearing</code>                                                            |
-| Run          | <a href="https://github.com/thorwhalen/hearing/actions/runs/45271728624">45271728624</a>   |
+| Run          | <a href="https://github.com/thorwhalen/hearing/actions/runs/47763801325">47763801325</a>   |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>a91675234851b2c63be3ca8cdec360f7279ea06b</code> (in the history of the built commit) |
+| Event commit | <code>39ad293bd066dcdda00c0f7875c5bdcb14d052c9</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.25  |
+| epythet  | 0.2.26  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -2021,14 +2118,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/hearing/0.0.18/">0.0.18</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/hearing/0.0.19/">0.0.19</a>, newer than the documented version (0.0.18).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout a91675234851b2c63be3ca8cdec360f7279ea06b
-pip install "epythet==0.2.25"
+git checkout 39ad293bd066dcdda00c0f7875c5bdcb14d052c9
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
