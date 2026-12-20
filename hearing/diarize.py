@@ -21,6 +21,7 @@ vs WhisperX vs SpeechBrain, DER numbers, enrollment).
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Optional
 
@@ -74,12 +75,21 @@ class PyannoteDiarizer:
     and the model is not run at all when there is nothing left to diarize. Pass
     the system-channel audio as ``audio`` (``transcribe`` does).
 
-    Requires ``pip install hearing[diarize]`` and a Hugging Face token with the
-    pyannote model licenses accepted. The import is guarded so the package works
-    without it. ``pipeline`` is the seam: any callable
-    ``({"waveform", "sample_rate"}) -> annotation`` (an object with
-    ``itertracks(yield_label=True)``) replaces the pretrained model, which is how
-    this is tested without a model or a token.
+    By default the model runs in **scribed's isolated pyannote environment**
+    (``scribed.diarize``: built on first use, one per pipeline, fastest device, nothing
+    installed into hearing's own environment): ``pip install hearing[diarize]``
+    (scribed's ``diarize`` extra, which needs ``uv``), a Hugging Face token in
+    ``HF_TOKEN`` and the pyannote model licenses accepted. ``model`` is a pyannote
+    pipeline scribed knows (3.1, or community-1 with pyannote 4). Each segment takes the
+    turn overlapping it most.
+
+    Two seams: ``diarizer`` is scribed's ``(wav_path, **options) -> turns`` (default
+    ``scribed.diarize.pyannote_diarizer(model=model)``), and ``pipeline`` is the
+    in-process pyannote form, any callable ``({"waveform", "sample_rate"}) ->
+    annotation`` (an object with ``itertracks(yield_label=True)``), which takes over
+    when given (the way to run pyannote in hearing's own environment). ``hf_token``,
+    when set and ``HF_TOKEN`` is not, is exported for scribed's worker. Tests use
+    either seam, with no model and no token.
     """
 
     model: str = "pyannote/speaker-diarization-3.1"
@@ -87,27 +97,28 @@ class PyannoteDiarizer:
     speaker_prefix: str = "spk_"
     me_label: SpeakerLabel = ME
     pipeline: Optional[Callable[[dict], Any]] = None
+    diarizer: Optional[Callable[..., Any]] = None
 
-    def _pipeline(self):
+    def _turns(self, audio: np.ndarray, sample_rate: int) -> list[tuple[int, int, str]]:
+        """``(start_ms, end_ms, label)`` turns of ``audio``, from the pipeline in use."""
         if self.pipeline is not None:
-            return self.pipeline
-        try:
-            from pyannote.audio import Pipeline
-        except ImportError as e:  # pragma: no cover - guidance path
-            raise ImportError(
-                "PyannoteDiarizer needs pyannote.audio. Install with:\n"
-                "    pip install hearing[diarize]\n"
-                "and accept the model license at hf.co, passing hf_token=.\n"
-                "Tip: the ChannelTrickDiarizer needs none of this and already "
-                "gives you 'me vs them' for free."
-            ) from e
-        import os
+            diarization = self.pipeline(
+                {"waveform": _as_torch(audio), "sample_rate": sample_rate}
+            )
+            return [
+                (int(t.start * 1000), int(t.end * 1000), f"{self.speaker_prefix}{label}")
+                for t, _, label in diarization.itertracks(yield_label=True)
+            ]
+        from scribed.diarize import diarize, pyannote_diarizer
 
-        token = self.hf_token or os.getenv("HUGGINGFACE_TOKEN") or os.getenv("HF_TOKEN")
-        try:  # pyannote.audio >= 4 renamed the argument
-            return Pipeline.from_pretrained(self.model, token=token)
-        except TypeError:  # pragma: no cover - older pyannote
-            return Pipeline.from_pretrained(self.model, use_auth_token=token)
+        if self.hf_token:  # scribed's worker reads the token from the environment
+            os.environ.setdefault("HF_TOKEN", self.hf_token)
+        diarizer = self.diarizer or pyannote_diarizer(model=self.model)
+        turns = diarize(audio, diarizer=diarizer, sample_rate=sample_rate)
+        return [
+            (round(t.start * 1000), round(t.end * 1000), f"{self.speaker_prefix}{t.cluster}")
+            for t in turns
+        ]
 
     def assign_speakers(
         self,
@@ -131,13 +142,7 @@ class PyannoteDiarizer:
             )
             return
 
-        diarization = self._pipeline()(
-            {"waveform": _as_torch(audio), "sample_rate": sample_rate}
-        )
-        turns = [
-            (int(t.start * 1000), int(t.end * 1000), f"{self.speaker_prefix}{label}")
-            for t, _, label in diarization.itertracks(yield_label=True)
-        ]
+        turns = self._turns(audio, sample_rate)
         for seg in segments:
             if seg.speaker is not None:
                 yield seg
