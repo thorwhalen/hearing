@@ -129,7 +129,7 @@ class ChannelTrickDiarizer:
 ```
 It is a generator (see `python-iterables`), so live mode consumes labeled segments as they finalize, and `me_label`/`them_label` are keyword-configurable, not magic constants. The channel energy / VAD pass that decides *which* channel is active lives in capture ([[hearing-audio-capture]]); by the time segments reach the diarizer they already carry a `Channel`, so the local/remote split is a pure channel→label mapping here.
 
-**The upgrade — `PyannoteDiarizer` on the system channel.** To separate *multiple remote* speakers you need acoustic diarization. `hearing.diarize.PyannoteDiarizer` wraps `pyannote.audio` (default model `pyannote/speaker-diarization-3.1`; `community-1` is the recommended upgrade per the decision table above), runs the pipeline over the audio, and assigns each segment the diarized speaker whose turn overlaps it most. Run it on the **system channel only** — the mic channel is already known to be `"me"`:
+**The upgrade — `PyannoteDiarizer` on the system channel.** To separate *multiple remote* speakers you need acoustic diarization. `hearing.diarize.PyannoteDiarizer` runs pyannote in scribed's isolated environment (`scribed.diarize`; `pipeline=` still runs it in-process) (default model `pyannote/speaker-diarization-3.1`; `community-1` is the recommended upgrade per the decision table above), runs the pipeline over the audio, and assigns each segment the diarized speaker whose turn overlaps it most. Run it on the **system channel only** — the mic channel is already known to be `"me"`:
 
 ```python
 from hearing.diarize import PyannoteDiarizer

@@ -178,3 +178,46 @@ def test_pyannote_builds_scribeds_runner_for_its_model_when_none_is_given(monkey
         )
     )
     assert asked == [{"model": "pyannote/speaker-diarization-community-1"}]
+
+
+def test_the_hf_token_is_scoped_to_the_call_and_the_old_env_name_still_works(monkeypatch):
+    import os
+
+    from hearing.diarize import _hf_token_env
+
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.delenv("HUGGINGFACE_TOKEN", raising=False)
+    with _hf_token_env("abc"):
+        assert os.environ["HF_TOKEN"] == "abc"
+    assert "HF_TOKEN" not in os.environ
+    monkeypatch.setenv("HF_TOKEN", "mine")
+    with _hf_token_env("other"):
+        assert os.environ["HF_TOKEN"] == "other"
+    assert os.environ["HF_TOKEN"] == "mine"
+    monkeypatch.setenv("HUGGINGFACE_TOKEN", "old-name")
+    with _hf_token_env(None):
+        assert os.environ["HF_TOKEN"] == "old-name"
+    assert os.environ["HF_TOKEN"] == "mine"
+
+
+def test_the_scribed_path_hands_over_a_16k_mono_wav_and_a_missed_turn_stays_unlabelled():
+    import numpy as np
+    import soundfile as sf
+
+    from hearing.diarize import PyannoteDiarizer
+    from hearing.types import Channel
+
+    seen = {}
+
+    def diarizer(wav_path, **options):
+        data, rate = sf.read(wav_path)
+        seen["shape"], seen["rate"] = data.shape, rate
+        return []
+
+    out = list(
+        PyannoteDiarizer(diarizer=diarizer).assign_speakers(
+            [_seg("x", 0, 500, Channel.SYSTEM)], audio=np.zeros(8000, dtype=np.float32), sample_rate=8000
+        )
+    )
+    assert seen["rate"] == 16000 and len(seen["shape"]) == 1  # resampled, mono
+    assert out[0].speaker is None  # no turn covers it: left for the caller

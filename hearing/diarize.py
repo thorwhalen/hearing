@@ -22,6 +22,7 @@ vs WhisperX vs SpeechBrain, DER numbers, enrollment).
 from __future__ import annotations
 
 import os
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Optional
 
@@ -106,15 +107,22 @@ class PyannoteDiarizer:
                 {"waveform": _as_torch(audio), "sample_rate": sample_rate}
             )
             return [
-                (int(t.start * 1000), int(t.end * 1000), f"{self.speaker_prefix}{label}")
+                (round(t.start * 1000), round(t.end * 1000), f"{self.speaker_prefix}{label}")
                 for t, _, label in diarization.itertracks(yield_label=True)
             ]
-        from scribed.diarize import diarize, pyannote_diarizer
-
-        if self.hf_token:  # scribed's worker reads the token from the environment
-            os.environ.setdefault("HF_TOKEN", self.hf_token)
-        diarizer = self.diarizer or pyannote_diarizer(model=self.model)
-        turns = diarize(audio, diarizer=diarizer, sample_rate=sample_rate)
+        try:
+            from scribed.diarize import diarize, pyannote_diarizer
+        except ImportError as e:  # pragma: no cover - guidance path
+            raise ImportError(
+                "PyannoteDiarizer needs scribed's diarization (scribed>=0.0.26). "
+                "Install with:\n    pip install 'hearing[diarize]'\n"
+                "and accept the model license at hf.co, setting HF_TOKEN.\n"
+                "Tip: the ChannelTrickDiarizer needs none of this and already "
+                "gives you 'me vs them' for free."
+            ) from e
+        with _hf_token_env(self.hf_token):  # scribed's worker reads it when it starts
+            diarizer = self.diarizer or pyannote_diarizer(model=self.model)
+            turns = diarize(audio, diarizer=diarizer, sample_rate=sample_rate)
         return [
             (round(t.start * 1000), round(t.end * 1000), f"{self.speaker_prefix}{t.cluster}")
             for t in turns
@@ -149,6 +157,24 @@ class PyannoteDiarizer:
                 continue
             label = _best_overlap(seg.span.start_ms, seg.span.end_ms, turns)
             yield seg.with_speaker(label) if label else seg
+
+
+@contextmanager
+def _hf_token_env(token: Optional[str]):
+    """For the block, ``HF_TOKEN`` is ``token`` (else ``HUGGINGFACE_TOKEN``, hearing's old name), then as it was."""
+    token = token or os.getenv("HUGGINGFACE_TOKEN")
+    if not token:
+        yield
+        return
+    before = os.environ.get("HF_TOKEN")
+    os.environ["HF_TOKEN"] = token
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop("HF_TOKEN", None)
+        else:
+            os.environ["HF_TOKEN"] = before
 
 
 def _as_torch(audio: np.ndarray):

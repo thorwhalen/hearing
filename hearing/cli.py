@@ -281,7 +281,7 @@ def info() -> str:
     )
     lines.append(_check("anthropic", "Claude agent backend          [hearing[agents]]"))
     lines.append(
-        _check("pyannote.audio", "speaker diarization          [hearing[diarize]]")
+        _check("scribed.diarize", "speaker diarization          [hearing[diarize]]")
     )
     import os
 
