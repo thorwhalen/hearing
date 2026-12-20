@@ -107,7 +107,11 @@ class PyannoteDiarizer:
                 {"waveform": _as_torch(audio), "sample_rate": sample_rate}
             )
             return [
-                (round(t.start * 1000), round(t.end * 1000), f"{self.speaker_prefix}{label}")
+                (
+                    round(t.start * 1000),
+                    round(t.end * 1000),
+                    f"{self.speaker_prefix}{label}",
+                )
                 for t, _, label in diarization.itertracks(yield_label=True)
             ]
         try:
@@ -124,7 +128,11 @@ class PyannoteDiarizer:
             diarizer = self.diarizer or pyannote_diarizer(model=self.model)
             turns = diarize(audio, diarizer=diarizer, sample_rate=sample_rate)
         return [
-            (round(t.start * 1000), round(t.end * 1000), f"{self.speaker_prefix}{t.cluster}")
+            (
+                round(t.start * 1000),
+                round(t.end * 1000),
+                f"{self.speaker_prefix}{t.cluster}",
+            )
             for t in turns
         ]
 
