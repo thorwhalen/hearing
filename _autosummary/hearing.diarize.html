@@ -323,7 +323,7 @@ replace it by) <a class="reference internal" href="#hearing.diarize.PyannoteDiar
 
 <dl class="py class">
 <dt class="sig sig-object py" id="hearing.diarize.PyannoteDiarizer">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hearing.diarize.</span></span><span class="sig-name descname"><span class="pre">PyannoteDiarizer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'pyannote/speaker-diarization-3.1'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hf_token</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">speaker_prefix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'spk_'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">me_label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'me'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pipeline</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/hearing/diarize.html#PyannoteDiarizer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hearing.diarize.PyannoteDiarizer" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hearing.diarize.</span></span><span class="sig-name descname"><span class="pre">PyannoteDiarizer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'pyannote/speaker-diarization-3.1'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hf_token</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">speaker_prefix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'spk_'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">me_label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'me'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pipeline</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diarizer</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/hearing/diarize.html#PyannoteDiarizer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hearing.diarize.PyannoteDiarizer" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Acoustic diarization via <code class="docutils literal notranslate"><span class="pre">pyannote.audio</span></code> (the upgrade path).</p>
 <p>Runs the pretrained pipeline over the audio, then assigns each segment the
@@ -331,12 +331,20 @@ speaker whose diarized turn overlaps it most. It runs on the <em>system</em> cha
 only: <code class="docutils literal notranslate"><span class="pre">MIC</span></code> segments are labelled <code class="docutils literal notranslate"><span class="pre">me_label</span></code> for free (the channel trick),
 and the model is not run at all when there is nothing left to diarize. Pass
 the system-channel audio as <code class="docutils literal notranslate"><span class="pre">audio</span></code> (<code class="docutils literal notranslate"><span class="pre">transcribe</span></code> does).</p>
-<p>Requires <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">hearing[diarize]</span></code> and a Hugging Face token with the
-pyannote model licenses accepted. The import is guarded so the package works
-without it. <code class="docutils literal notranslate"><span class="pre">pipeline</span></code> is the seam: any callable
-<code class="docutils literal notranslate"><span class="pre">({&quot;waveform&quot;,</span> <span class="pre">&quot;sample_rate&quot;})</span> <span class="pre">-&gt;</span> <span class="pre">annotation</span></code> (an object with
-<code class="docutils literal notranslate"><span class="pre">itertracks(yield_label=True)</span></code>) replaces the pretrained model, which is how
-this is tested without a model or a token.</p>
+<p>By default the model runs in <strong>scribed’s isolated pyannote environment</strong>
+(<code class="docutils literal notranslate"><span class="pre">scribed.diarize</span></code>: built on first use, one per pipeline, fastest device, nothing
+installed into hearing’s own environment): <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">hearing[diarize]</span></code>
+(scribed’s <code class="docutils literal notranslate"><span class="pre">diarize</span></code> extra, which needs <code class="docutils literal notranslate"><span class="pre">uv</span></code>), a Hugging Face token in
+<code class="docutils literal notranslate"><span class="pre">HF_TOKEN</span></code> and the pyannote model licenses accepted. <code class="docutils literal notranslate"><span class="pre">model</span></code> is a pyannote
+pipeline scribed knows (3.1, or community-1 with pyannote 4). Each segment takes the
+turn overlapping it most.</p>
+<p>Two seams: <code class="docutils literal notranslate"><span class="pre">diarizer</span></code> is scribed’s <code class="docutils literal notranslate"><span class="pre">(wav_path,</span> <span class="pre">**options)</span> <span class="pre">-&gt;</span> <span class="pre">turns</span></code> (default
+<code class="docutils literal notranslate"><span class="pre">scribed.diarize.pyannote_diarizer(model=model)</span></code>), and <code class="docutils literal notranslate"><span class="pre">pipeline</span></code> is the
+in-process pyannote form, any callable <code class="docutils literal notranslate"><span class="pre">({&quot;waveform&quot;,</span> <span class="pre">&quot;sample_rate&quot;})</span> <span class="pre">-&gt;</span>
+<span class="pre">annotation</span></code> (an object with <code class="docutils literal notranslate"><span class="pre">itertracks(yield_label=True)</span></code>), which takes over
+when given (the way to run pyannote in hearing’s own environment). <code class="docutils literal notranslate"><span class="pre">hf_token</span></code>,
+when set and <code class="docutils literal notranslate"><span class="pre">HF_TOKEN</span></code> is not, is exported for scribed’s worker. Tests use
+either seam, with no model and no token.</p>
 <dl class="field-list simple">
 </dl>
 <dl class="py method">
@@ -425,7 +433,7 @@ this is tested without a model or a token.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=01ec8363"></script>
+</div><script src="../_static/documentation_options.js?v=a8acf705"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -23,7 +23,7 @@ blobs, goes to a *separate* bytes store (`MeetingStore(..., recordings=...)`).
 | [`MeetingStore`](#hearing.storage.MeetingStore)([store, recordings])   | Save/load transcripts keyed by meeting id, over any text MutableMapping.   |
 |--------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
 
-### *class* hearing.storage.MeetingStore(store=None, , recordings=None)
+### *class* hearing.storage.MeetingStore(store=None, `*`, recordings=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -86,7 +86,7 @@ Persist `transcript` under `meeting_id`; return the storage key.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-#### save_recording(meeting_id, audio, , ext='')
+#### save_recording(meeting_id, audio, `*`, ext='')
 
 Store the meeting’s audio bytes; return the key (`<id><ext>`).
 

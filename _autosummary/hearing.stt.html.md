@@ -52,7 +52,7 @@ All of them are scribed backends; hearing only maps friendly names onto them.
 
 Default scribed backend id for local transcription.
 
-### hearing.stt.DeepgramSTT(, model=None, \*\*kwargs)
+### hearing.stt.DeepgramSTT(`*`, model=None, \*\*kwargs)
 
 Deepgram (cloud) engine — Nova-3 by default; `model="nova-2"` etc. swaps it.
 
@@ -72,7 +72,7 @@ Any other registered scribed backend id is accepted as-is.
 
 Engine names shown in help and error messages (one per backend).
 
-### hearing.stt.FasterWhisperSTT(, model_size=None, \*\*kwargs)
+### hearing.stt.FasterWhisperSTT(`*`, model_size=None, \*\*kwargs)
 
 Backward-compatible constructor for the local engine (returns a `ScribedSTT`).
 
@@ -82,7 +82,7 @@ working now that the engines are centralized in scribed.
 * **Return type:**
   [`ScribedSTT`](#hearing.stt.ScribedSTT)
 
-### hearing.stt.MLXSTT(, model=None, mlx_backend='mlx-whisper', \*\*kwargs)
+### hearing.stt.MLXSTT(`*`, model=None, mlx_backend='mlx-whisper', \*\*kwargs)
 
 Apple-Silicon (MLX) engine: mlx-whisper by default, or `mlx_backend="parakeet-mlx"`.
 
@@ -114,14 +114,14 @@ An `STTEngine` backed by scribed — the single engine hearing now uses.
     `{"diarize": True}` for WhisperX/Deepgram); see the backend’s
     `param_map` for what it accepts.
 
-#### *async* stream_transcribe(frames, , sample_rate)
+#### *async* stream_transcribe(frames, `*`, sample_rate)
 
 Stream finalized segments as utterances complete (via scribed’s live path).
 
 * **Return type:**
   [`AsyncIterator`](https://docs.python.org/3/library/typing.html#typing.AsyncIterator)[[`TranscriptSegment`](hearing.types.html.md#hearing.types.TranscriptSegment)]
 
-#### transcribe(audio, , sample_rate, language=None)
+#### transcribe(audio, `*`, sample_rate, language=None)
 
 Transcribe a whole mono clip via scribed; return ordered hearing segments.
 
@@ -132,7 +132,7 @@ Transcribe a whole mono clip via scribed; return ordered hearing segments.
 
 Backends whose `model` accepts a bare whisper size (“base”, “small”, …).
 
-### hearing.stt.WhisperXSTT(, model=None, diarize=False, \*\*kwargs)
+### hearing.stt.WhisperXSTT(`*`, model=None, diarize=False, \*\*kwargs)
 
 WhisperX engine: aligned word timestamps, plus pyannote speakers if `diarize`.
 

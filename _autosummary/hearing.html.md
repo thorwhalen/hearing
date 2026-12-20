@@ -103,7 +103,7 @@ accessors the CLI/agents need.
 
 End of the last segment, or 0 if empty.
 
-#### formatted(, speakers=True, timestamps=True)
+#### formatted(`*`, speakers=True, timestamps=True)
 
 Render as a human-readable transcript, one line per segment.
 
@@ -175,7 +175,7 @@ Optional word-level timing (WhisperX / `word_timestamps=True`).
 Lets an agent trigger on a keyword mid-utterance instead of waiting for the
 end of a turn. Purely optional metadata on a [`TranscriptSegment`](#hearing.TranscriptSegment).
 
-### *async* hearing.live_transcribe(, source, engine=None, diarizer=None, agent=None, audio_queue_max=50, segment_queue_max=100, on_insight=None)
+### *async* hearing.live_transcribe(`*`, source, engine=None, diarizer=None, agent=None, audio_queue_max=50, segment_queue_max=100, on_insight=None)
 
 Stream FINALIZED segments as a meeting unfolds (the live path).
 
@@ -194,7 +194,7 @@ Yields segments as utterances finalize.
 
 See the `hearing-live-pipeline` skill.
 
-### hearing.summarize(source, , agent=None, context=None, model=None, \*\*transcribe_kwargs)
+### hearing.summarize(source, `*`, agent=None, context=None, model=None, \*\*transcribe_kwargs)
 
 Transcribe (if needed) then run an agent to produce meeting notes.
 
@@ -205,7 +205,7 @@ when none is injected.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### hearing.transcribe(source, , engine=None, diarizer=None, agent=None, language=None, split=True, mic_channels=(0,), system_channels=(1,), record=None, record_audio=False)
+### hearing.transcribe(source, `*`, engine=None, diarizer=None, agent=None, language=None, split=True, mic_channels=(0,), system_channels=(1,), record=None, record_audio=False)
 
 Transcribe an audio source to a [`Transcript`](hearing.types.html.md#hearing.types.Transcript).
 

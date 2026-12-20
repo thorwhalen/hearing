@@ -76,7 +76,7 @@ maps texts to equal-length float vectors.
 
 alias of `Callable`[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]], [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]]]
 
-### *class* hearing.context.EmbeddingRetriever(docs, , embed)
+### *class* hearing.context.EmbeddingRetriever(docs, `*`, embed)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -95,7 +95,7 @@ backend-agnostic and testable with a deterministic fake — use
 'a'
 ```
 
-#### *async* search(query, , k=4)
+#### *async* search(query, `*`, k=4)
 
 Return the top-`k` chunks by cosine similarity to `query`.
 
@@ -124,7 +124,7 @@ retrieves nothing — use [`EmbeddingRetriever`](#hearing.context.EmbeddingRetri
 []
 ```
 
-#### *async* search(query, , k=4)
+#### *async* search(query, `*`, k=4)
 
 Return the top-`k` chunks by TF-IDF overlap with `query`.
 
@@ -137,7 +137,7 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Retrieves project/meeting context relevant to a query (RAG).
 
-#### *async* search(query, , k=4)
+#### *async* search(query, `*`, k=4)
 
 Return up to `k` chunks most relevant to `query`.
 
@@ -150,7 +150,7 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Brings outside information in — one targeted query, `k` results.
 
-#### *async* search(query, , k=3)
+#### *async* search(query, `*`, k=3)
 
 Return up to `k` web results as chunks (title/body/url).
 
@@ -167,14 +167,14 @@ Ideal for the live fact-check / “who is X / what is Y” use: one targeted
 query, a few result snippets with source URLs. The HTTP `fetch` is
 injectable so tests need no network.
 
-#### *async* search(query, , k=3)
+#### *async* search(query, `*`, k=3)
 
 Return up to `k` Wikipedia search hits as chunks (title/snippet/url).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Chunk`](#hearing.context.Chunk)]
 
-### hearing.context.build_embedding_retriever(source, , embed=None)
+### hearing.context.build_embedding_retriever(source, `*`, embed=None)
 
 Build an [`EmbeddingRetriever`](#hearing.context.EmbeddingRetriever) (default embedder: OpenAI) from a
 dict, a list, or a folder of `.md`/`.txt` docs (same source forms as
@@ -218,7 +218,7 @@ progress). `make` builds the retriever from the chunks (default
 * **Return type:**
   [`Retriever`](#hearing.context.Retriever)
 
-### hearing.context.openai_embedder(, model='text-embedding-3-small', api_key=None, client=None)
+### hearing.context.openai_embedder(`*`, model='text-embedding-3-small', api_key=None, client=None)
 
 Return an [`EmbedFn`](#hearing.context.EmbedFn) backed by the OpenAI embeddings API.
 

@@ -160,7 +160,7 @@ Batch view: whole clip per channel.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Channel`](hearing.types.html.md#hearing.types.Channel), `ndarray`]]
 
-### hearing.capture.split_channels(data, , mic_channels=(0,), system_channels=(1,))
+### hearing.capture.split_channels(data, `*`, mic_channels=(0,), system_channels=(1,))
 
 Split a multi-channel array into per-`Channel` mono arrays.
 

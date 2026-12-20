@@ -18,7 +18,7 @@ describes; swapping any one component touches only the assembly call.
 | [`summarize`](#hearing.pipeline.summarize)(source, \*[, agent, context, model])  | Transcribe (if needed) then run an agent to produce meeting notes.                                                    |
 | [`transcribe`](#hearing.pipeline.transcribe)(source, \*[, engine, diarizer, ...]) | Transcribe an audio source to a [`Transcript`](hearing.types.html.md#hearing.types.Transcript). |
 
-### *async* hearing.pipeline.live_transcribe(, source, engine=None, diarizer=None, agent=None, audio_queue_max=50, segment_queue_max=100, on_insight=None)
+### *async* hearing.pipeline.live_transcribe(`*`, source, engine=None, diarizer=None, agent=None, audio_queue_max=50, segment_queue_max=100, on_insight=None)
 
 Stream FINALIZED segments as a meeting unfolds (the live path).
 
@@ -37,7 +37,7 @@ Yields segments as utterances finalize.
 
 See the `hearing-live-pipeline` skill.
 
-### hearing.pipeline.summarize(source, , agent=None, context=None, model=None, \*\*transcribe_kwargs)
+### hearing.pipeline.summarize(source, `*`, agent=None, context=None, model=None, \*\*transcribe_kwargs)
 
 Transcribe (if needed) then run an agent to produce meeting notes.
 
@@ -48,7 +48,7 @@ when none is injected.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### hearing.pipeline.transcribe(source, , engine=None, diarizer=None, agent=None, language=None, split=True, mic_channels=(0,), system_channels=(1,), record=None, record_audio=False)
+### hearing.pipeline.transcribe(source, `*`, engine=None, diarizer=None, agent=None, language=None, split=True, mic_channels=(0,), system_channels=(1,), record=None, record_audio=False)
 
 Transcribe an audio source to a [`Transcript`](hearing.types.html.md#hearing.types.Transcript).
 

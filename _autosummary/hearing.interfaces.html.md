@@ -78,7 +78,7 @@ May use the audio (pyannote) or just the channel (the channel trick).
 Identity resolution (`spk_0` -> `"Alice"`) is an optional further step
 behind the same interface.
 
-#### assign_speakers(segments, , audio=None, sample_rate=None)
+#### assign_speakers(segments, `*`, audio=None, sample_rate=None)
 
 Yield segments with `.speaker` populated (enrich-by-copy).
 
@@ -95,7 +95,7 @@ Speech-to-text.
 variant. Both yield [`TranscriptSegment`](hearing.types.html.md#hearing.types.TranscriptSegment) — same shape,
 same spine. The rest of the architecture never names a concrete engine.
 
-#### *async* stream_transcribe(frames, , sample_rate)
+#### *async* stream_transcribe(frames, `*`, sample_rate)
 
 Live: yield interim then finalized segments as audio arrives.
 
@@ -105,7 +105,7 @@ Mark interim vs final via `meta` (e.g. `meta['final']`). See the
 * **Return type:**
   [`AsyncIterator`](https://docs.python.org/3/library/typing.html#typing.AsyncIterator)[[`TranscriptSegment`](hearing.types.html.md#hearing.types.TranscriptSegment)]
 
-#### transcribe(audio, , sample_rate, language=None)
+#### transcribe(audio, `*`, sample_rate, language=None)
 
 Batch: whole clip in (float32 mono ndarray), segments out.
 

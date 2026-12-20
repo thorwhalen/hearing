@@ -121,7 +121,7 @@ What a live `on_segment` call can surface, and how each is asked for.
 
 The live model’s way of saying there is nothing worth surfacing.
 
-### hearing.agents.build_default_agent(, context=None, model=None, prefer='auto', retriever=None, web_search=None, history=None)
+### hearing.agents.build_default_agent(`*`, context=None, model=None, prefer='auto', retriever=None, web_search=None, history=None)
 
 Pick the best available agent.
 
@@ -132,7 +132,7 @@ A `retriever`/`web_search` make the Claude agent context-connected;
 `history` (a [`MeetingStore`](hearing.storage.html.md#hearing.storage.MeetingStore) or the mapping
 `transcribe(record=...)` fills) adds prior meetings’ takeaways to the retriever.
 
-### hearing.agents.summarize_transcript(transcript, , agent=None, context=None, model=None, retriever=None, web_search=None, history=None)
+### hearing.agents.summarize_transcript(transcript, `*`, agent=None, context=None, model=None, retriever=None, web_search=None, history=None)
 
 Synchronous facade: run a (batch) agent over a transcript, return notes.
 

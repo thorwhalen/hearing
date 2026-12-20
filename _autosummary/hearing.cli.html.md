@@ -33,7 +33,7 @@ Report which optional components are installed and what’s missing.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### hearing.cli.live(path=None, , engine='whisper', model=None, device=None, tap_app=None, block_ms=200, realtime=False)
+### hearing.cli.live(path=None, `*`, engine='whisper', model=None, device=None, tap_app=None, block_ms=200, realtime=False)
 
 Run the LIVE streaming pipeline, printing segments as utterances finalize.
 
@@ -63,7 +63,7 @@ exit 2.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### hearing.cli.meetings(store, , show=None)
+### hearing.cli.meetings(store, `*`, show=None)
 
 List transcripts saved in a store (or print one with –show ID).
 
@@ -73,7 +73,7 @@ List transcripts saved in a store (or print one with –show ID).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### hearing.cli.serve(, host='127.0.0.1', port=8000, reload=False)
+### hearing.cli.serve(`*`, host='127.0.0.1', port=8000, reload=False)
 
 Serve the HTTP API (FastAPI) the frontend talks to.
 
@@ -84,7 +84,7 @@ Serve the HTTP API (FastAPI) the frontend talks to.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### hearing.cli.summarize(path, , agent='auto', model=None, context=None, context_dir=None, retriever='keyword', web_search=False, engine='whisper', transcribe_model=None, split=True)
+### hearing.cli.summarize(path, `*`, agent='auto', model=None, context=None, context_dir=None, retriever='keyword', web_search=False, engine='whisper', transcribe_model=None, split=True)
 
 Transcribe a meeting and produce AI notes (summary, actions, questions).
 
@@ -105,7 +105,7 @@ Transcribe a meeting and produce AI notes (summary, actions, questions).
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### hearing.cli.transcribe(path, , engine='whisper', model=None, language=None, split=True, diarize=True, out=None, fmt='text', save=None)
+### hearing.cli.transcribe(path, `*`, engine='whisper', model=None, language=None, split=True, diarize=True, out=None, fmt='text', save=None)
 
 Transcribe an audio file to text or JSON.
 

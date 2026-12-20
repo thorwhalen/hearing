@@ -39,14 +39,14 @@ This is the architecture’s default diarizer whenever channel information is
 present. To distinguish *individual* remote speakers, compose this with (or
 replace it by) [`PyannoteDiarizer`](#hearing.diarize.PyannoteDiarizer).
 
-#### assign_speakers(segments, , audio=None, sample_rate=None)
+#### assign_speakers(segments, `*`, audio=None, sample_rate=None)
 
 Yield segments with `.speaker` set from their `.channel`.
 
 * **Return type:**
   [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`TranscriptSegment`](hearing.types.html.md#hearing.types.TranscriptSegment)]
 
-### *class* hearing.diarize.PyannoteDiarizer(model='pyannote/speaker-diarization-3.1', hf_token=None, speaker_prefix='spk_', me_label='me', pipeline=None)
+### *class* hearing.diarize.PyannoteDiarizer(model='pyannote/speaker-diarization-3.1', hf_token=None, speaker_prefix='spk_', me_label='me', pipeline=None, diarizer=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -58,14 +58,23 @@ only: `MIC` segments are labelled `me_label` for free (the channel trick),
 and the model is not run at all when there is nothing left to diarize. Pass
 the system-channel audio as `audio` (`transcribe` does).
 
-Requires `pip install hearing[diarize]` and a Hugging Face token with the
-pyannote model licenses accepted. The import is guarded so the package works
-without it. `pipeline` is the seam: any callable
-`({"waveform", "sample_rate"}) -> annotation` (an object with
-`itertracks(yield_label=True)`) replaces the pretrained model, which is how
-this is tested without a model or a token.
+By default the model runs in **scribed’s isolated pyannote environment**
+(`scribed.diarize`: built on first use, one per pipeline, fastest device, nothing
+installed into hearing’s own environment): `pip install hearing[diarize]`
+(scribed’s `diarize` extra, which needs `uv`), a Hugging Face token in
+`HF_TOKEN` and the pyannote model licenses accepted. `model` is a pyannote
+pipeline scribed knows (3.1, or community-1 with pyannote 4). Each segment takes the
+turn overlapping it most.
 
-#### assign_speakers(segments, , audio=None, sample_rate=None)
+Two seams: `diarizer` is scribed’s `(wav_path, **options) -> turns` (default
+`scribed.diarize.pyannote_diarizer(model=model)`), and `pipeline` is the
+in-process pyannote form, any callable `({"waveform", "sample_rate"}) ->
+annotation` (an object with `itertracks(yield_label=True)`), which takes over
+when given (the way to run pyannote in hearing’s own environment). `hf_token`,
+when set and `HF_TOKEN` is not, is exported for scribed’s worker. Tests use
+either seam, with no model and no token.
+
+#### assign_speakers(segments, `*`, audio=None, sample_rate=None)
 
 Yield segments labelled: mic -> me, others -> most-overlapping diarized speaker.
 

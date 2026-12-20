@@ -84,7 +84,7 @@ accessors the CLI/agents need.
 
 End of the last segment, or 0 if empty.
 
-#### formatted(, speakers=True, timestamps=True)
+#### formatted(`*`, speakers=True, timestamps=True)
 
 Render as a human-readable transcript, one line per segment.
 

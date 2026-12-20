@@ -66,7 +66,7 @@ True if `block` (mono float32) contains speech.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### *async* hearing.vad.segment_utterances(frames, , sample_rate, vad=None, silence_ms=700, min_speech_ms=200, max_utterance_ms=30000)
+### *async* hearing.vad.segment_utterances(frames, `*`, sample_rate, vad=None, silence_ms=700, min_speech_ms=200, max_utterance_ms=30000)
 
 Group an async stream of audio blocks into utterances.
 

@@ -275,6 +275,8 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">contextmanager</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Optional</span>
 
@@ -336,12 +338,21 @@
 <span class="sd">    and the model is not run at all when there is nothing left to diarize. Pass</span>
 <span class="sd">    the system-channel audio as ``audio`` (``transcribe`` does).</span>
 
-<span class="sd">    Requires ``pip install hearing[diarize]`` and a Hugging Face token with the</span>
-<span class="sd">    pyannote model licenses accepted. The import is guarded so the package works</span>
-<span class="sd">    without it. ``pipeline`` is the seam: any callable</span>
-<span class="sd">    ``({"waveform", "sample_rate"}) -&gt; annotation`` (an object with</span>
-<span class="sd">    ``itertracks(yield_label=True)``) replaces the pretrained model, which is how</span>
-<span class="sd">    this is tested without a model or a token.</span>
+<span class="sd">    By default the model runs in **scribed's isolated pyannote environment**</span>
+<span class="sd">    (``scribed.diarize``: built on first use, one per pipeline, fastest device, nothing</span>
+<span class="sd">    installed into hearing's own environment): ``pip install hearing[diarize]``</span>
+<span class="sd">    (scribed's ``diarize`` extra, which needs ``uv``), a Hugging Face token in</span>
+<span class="sd">    ``HF_TOKEN`` and the pyannote model licenses accepted. ``model`` is a pyannote</span>
+<span class="sd">    pipeline scribed knows (3.1, or community-1 with pyannote 4). Each segment takes the</span>
+<span class="sd">    turn overlapping it most.</span>
+
+<span class="sd">    Two seams: ``diarizer`` is scribed's ``(wav_path, **options) -&gt; turns`` (default</span>
+<span class="sd">    ``scribed.diarize.pyannote_diarizer(model=model)``), and ``pipeline`` is the</span>
+<span class="sd">    in-process pyannote form, any callable ``({"waveform", "sample_rate"}) -&gt;</span>
+<span class="sd">    annotation`` (an object with ``itertracks(yield_label=True)``), which takes over</span>
+<span class="sd">    when given (the way to run pyannote in hearing's own environment). ``hf_token``,</span>
+<span class="sd">    when set and ``HF_TOKEN`` is not, is exported for scribed's worker. Tests use</span>
+<span class="sd">    either seam, with no model and no token.</span>
 <span class="sd">    """</span>
 
     <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"pyannote/speaker-diarization-3.1"</span>
@@ -349,27 +360,35 @@
     <span class="n">speaker_prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"spk_"</span>
     <span class="n">me_label</span><span class="p">:</span> <span class="n">SpeakerLabel</span> <span class="o">=</span> <span class="n">ME</span>
     <span class="n">pipeline</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">dict</span><span class="p">],</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">diarizer</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_pipeline</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_turns</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">audio</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""``(start_ms, end_ms, label)`` turns of ``audio``, from the pipeline in use."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">pipeline</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">pipeline</span>
+            <span class="n">diarization</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pipeline</span><span class="p">(</span>
+                <span class="p">{</span><span class="s2">"waveform"</span><span class="p">:</span> <span class="n">_as_torch</span><span class="p">(</span><span class="n">audio</span><span class="p">),</span> <span class="s2">"sample_rate"</span><span class="p">:</span> <span class="n">sample_rate</span><span class="p">}</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="p">[</span>
+                <span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">start</span> <span class="o">*</span> <span class="mi">1000</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">end</span> <span class="o">*</span> <span class="mi">1000</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">speaker_prefix</span><span class="si">}{</span><span class="n">label</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">diarization</span><span class="o">.</span><span class="n">itertracks</span><span class="p">(</span><span class="n">yield_label</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="p">]</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="kn">from</span><span class="w"> </span><span class="nn">pyannote.audio</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pipeline</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">scribed.diarize</span><span class="w"> </span><span class="kn">import</span> <span class="n">diarize</span><span class="p">,</span> <span class="n">pyannote_diarizer</span>
         <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># pragma: no cover - guidance path</span>
             <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-                <span class="s2">"PyannoteDiarizer needs pyannote.audio. Install with:</span><span class="se">\n</span><span class="s2">"</span>
-                <span class="s2">"    pip install hearing[diarize]</span><span class="se">\n</span><span class="s2">"</span>
-                <span class="s2">"and accept the model license at hf.co, passing hf_token=.</span><span class="se">\n</span><span class="s2">"</span>
+                <span class="s2">"PyannoteDiarizer needs scribed's diarization (scribed&gt;=0.0.26). "</span>
+                <span class="s2">"Install with:</span><span class="se">\n</span><span class="s2">    pip install 'hearing[diarize]'</span><span class="se">\n</span><span class="s2">"</span>
+                <span class="s2">"and accept the model license at hf.co, setting HF_TOKEN.</span><span class="se">\n</span><span class="s2">"</span>
                 <span class="s2">"Tip: the ChannelTrickDiarizer needs none of this and already "</span>
                 <span class="s2">"gives you 'me vs them' for free."</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
-<span class="w">        </span><span class="kn">import</span> <span class="n">os</span>
-
-        <span class="n">token</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">hf_token</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"HUGGINGFACE_TOKEN"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"HF_TOKEN"</span><span class="p">)</span>
-        <span class="k">try</span><span class="p">:</span>  <span class="c1"># pyannote.audio &gt;= 4 renamed the argument</span>
-            <span class="k">return</span> <span class="n">Pipeline</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">,</span> <span class="n">token</span><span class="o">=</span><span class="n">token</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>  <span class="c1"># pragma: no cover - older pyannote</span>
-            <span class="k">return</span> <span class="n">Pipeline</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">,</span> <span class="n">use_auth_token</span><span class="o">=</span><span class="n">token</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">_hf_token_env</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">hf_token</span><span class="p">):</span>  <span class="c1"># scribed's worker reads it when it starts</span>
+            <span class="n">diarizer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">diarizer</span> <span class="ow">or</span> <span class="n">pyannote_diarizer</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>
+            <span class="n">turns</span> <span class="o">=</span> <span class="n">diarize</span><span class="p">(</span><span class="n">audio</span><span class="p">,</span> <span class="n">diarizer</span><span class="o">=</span><span class="n">diarizer</span><span class="p">,</span> <span class="n">sample_rate</span><span class="o">=</span><span class="n">sample_rate</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">start</span> <span class="o">*</span> <span class="mi">1000</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">end</span> <span class="o">*</span> <span class="mi">1000</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">speaker_prefix</span><span class="si">}{</span><span class="n">t</span><span class="o">.</span><span class="n">cluster</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">turns</span>
+        <span class="p">]</span>
 
 <div class="viewcode-block" id="PyannoteDiarizer.assign_speakers">
 <a class="viewcode-back" href="../../_autosummary/hearing.diarize.html#hearing.diarize.PyannoteDiarizer.assign_speakers">[docs]</a>
@@ -395,13 +414,7 @@
             <span class="p">)</span>
             <span class="k">return</span>
 
-        <span class="n">diarization</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pipeline</span><span class="p">()(</span>
-            <span class="p">{</span><span class="s2">"waveform"</span><span class="p">:</span> <span class="n">_as_torch</span><span class="p">(</span><span class="n">audio</span><span class="p">),</span> <span class="s2">"sample_rate"</span><span class="p">:</span> <span class="n">sample_rate</span><span class="p">}</span>
-        <span class="p">)</span>
-        <span class="n">turns</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">start</span> <span class="o">*</span> <span class="mi">1000</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">end</span> <span class="o">*</span> <span class="mi">1000</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">speaker_prefix</span><span class="si">}{</span><span class="n">label</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-            <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">diarization</span><span class="o">.</span><span class="n">itertracks</span><span class="p">(</span><span class="n">yield_label</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="p">]</span>
+        <span class="n">turns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_turns</span><span class="p">(</span><span class="n">audio</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">seg</span> <span class="ow">in</span> <span class="n">segments</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">seg</span><span class="o">.</span><span class="n">speaker</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">yield</span> <span class="n">seg</span>
@@ -410,6 +423,24 @@
             <span class="k">yield</span> <span class="n">seg</span><span class="o">.</span><span class="n">with_speaker</span><span class="p">(</span><span class="n">label</span><span class="p">)</span> <span class="k">if</span> <span class="n">label</span> <span class="k">else</span> <span class="n">seg</span></div>
 </div>
 
+
+
+<span class="nd">@contextmanager</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_hf_token_env</span><span class="p">(</span><span class="n">token</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]):</span>
+<span class="w">    </span><span class="sd">"""For the block, ``HF_TOKEN`` is ``token`` (else ``HUGGINGFACE_TOKEN``, hearing's old name), then as it was."""</span>
+    <span class="n">token</span> <span class="o">=</span> <span class="n">token</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"HUGGINGFACE_TOKEN"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">token</span><span class="p">:</span>
+        <span class="k">yield</span>
+        <span class="k">return</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"HF_TOKEN"</span><span class="p">)</span>
+    <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"HF_TOKEN"</span><span class="p">]</span> <span class="o">=</span> <span class="n">token</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">yield</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"HF_TOKEN"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"HF_TOKEN"</span><span class="p">]</span> <span class="o">=</span> <span class="n">before</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_as_torch</span><span class="p">(</span><span class="n">audio</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
@@ -464,7 +495,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=01ec8363"></script>
+</div><script src="../../_static/documentation_options.js?v=a8acf705"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
