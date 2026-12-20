@@ -89,7 +89,7 @@ whisperx = [
 ]
 # Acoustic speaker diarization (separate individual remote speakers).
 diarize = [
-    "pyannote.audio>=3.1",
+    "scribed[diarize]>=0.0.26",  # pyannote in scribed's isolated environment (needs uv)
 ]
 # Live audio-device capture (mic + system audio via an Aggregate Device).
 capture = [

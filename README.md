@@ -27,7 +27,7 @@ pip install hearing                 # core: data model, channel split, CLI
 pip install 'hearing[whisper]'      # + default local STT engine (faster-whisper)
 pip install 'hearing[agents]'       # + Claude-backed agent layer
 pip install 'hearing[all]'          # whisper + agents + capture + http + storage (dol)
-pip install 'hearing[diarize]'      # + pyannote (separate individual remote speakers)
+pip install 'hearing[diarize]'      # + pyannote in scribed's isolated env (separate individual remote speakers; needs uv)
 ```
 
 ### STT engines
