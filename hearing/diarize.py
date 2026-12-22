@@ -96,7 +96,7 @@ class PyannoteDiarizer:
     ``(wav_path, turns) -> {cluster: {"label", ...}}``, or a ``"module:factory"``
     reference such as ``"voxy.voiceprints:identifier"``. A matched cluster's segments
     carry the person's name, the others stay ``spk_*`` (as does a name equal to
-    ``me_label``, "them" or a ``spk_`` label). Needs ``pip install 'voxy[who]'`` for
+    "me", ``me_label``, "them" or a ``spk_`` label). Needs ``pip install 'voxy[who]'`` for
     voxy's. Names then go wherever the transcript does (a cloud agent included). An
     ``identify`` that raises fails the call. It cannot be combined with ``pipeline``.
     """
@@ -154,23 +154,26 @@ class PyannoteDiarizer:
             with mono_16k_wav(audio, sample_rate=sample_rate) as wav:
                 turns = turns_of(wav)
                 names = identify(wav, turns) if turns else {}
+        clusters = {t.cluster for t in turns}
         return [
             (
                 round(t.start * 1000),
                 round(t.end * 1000),
-                self._speaker(t.cluster, names),
+                self._speaker(t.cluster, names, clusters=clusters),
             )
             for t in turns
         ]
 
-    def _speaker(self, cluster: str, names: dict) -> str:
+    def _speaker(self, cluster: str, names: dict, *, clusters: set) -> str:
         """The enrolled name, else ``spk_*``; a name that would read as another speaker is not used."""
         name = (names.get(cluster) or {}).get("label")
-        if (
-            not name
-            or name in (self.me_label, THEM)
-            or name.startswith(self.speaker_prefix)
-        ):
+        # With no prefix, the labels that stand for unnamed speakers are the clusters.
+        reads_as_cluster = bool(name) and (
+            name.startswith(self.speaker_prefix)
+            if self.speaker_prefix
+            else name in clusters
+        )
+        if not name or name in (ME, self.me_label, THEM) or reads_as_cluster:
             return f"{self.speaker_prefix}{cluster}"
         return name
 

@@ -224,8 +224,20 @@ def test_the_scribed_path_hands_over_a_16k_mono_wav_and_a_missed_turn_stays_unla
     assert out[0].speaker is None  # no turn covers it: left for the caller
 
 
-@pytest.mark.parametrize("name, shown", [("Ada", "Ada"), ("me", "spk_S0")])
-def test_identify_names_matched_voices_and_leaves_the_rest(name, shown, monkeypatch):
+@pytest.mark.parametrize(
+    "name, shown, labels",
+    [
+        ("Ada", "Ada", {}),
+        ("me", "spk_S0", {}),
+        ("me", "spk_S0", {"me_label": "host"}),
+        ("host", "spk_S0", {"me_label": "host"}),
+        ("Ada", "Ada", {"speaker_prefix": ""}),
+        ("S1", "S0", {"speaker_prefix": ""}),
+    ],
+)
+def test_identify_names_matched_voices_and_leaves_the_rest(
+    name, shown, labels, monkeypatch
+):
     import os
 
     import numpy as np
@@ -248,12 +260,13 @@ def test_identify_names_matched_voices_and_leaves_the_rest(name, shown, monkeypa
 
     out = list(
         PyannoteDiarizer(
-            diarizer=diarizer, identify=identify, hf_token="tok"
+            diarizer=diarizer, identify=identify, hf_token="tok", **labels
         ).assign_speakers(
             [_seg("a", 0, 500, Channel.SYSTEM), _seg("b", 500, 1000, Channel.SYSTEM)],
             audio=np.zeros(16000, dtype=np.float32),
             sample_rate=16000,
         )
     )
-    assert [s.speaker for s in out] == [shown, "spk_S1"]
+    unnamed = f"{labels.get('speaker_prefix', 'spk_')}S1"
+    assert [s.speaker for s in out] == [shown, unnamed]
     assert seen["token"] == "tok"
