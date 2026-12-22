@@ -22,12 +22,13 @@ import os
 import sys
 import tempfile
 import uuid
+import warnings
 from contextlib import asynccontextmanager, contextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from hearing.types import ME, Channel, Transcript
+from hearing.types import ME, THEM, Channel, Transcript
 
 try:
     from fastapi import FastAPI, File, Form, UploadFile
@@ -81,7 +82,9 @@ def segment_to_dict(seg, *, meeting_id: str, index: int) -> dict:
     return {
         "id": str(uuid.uuid5(_SEGMENT_NS, f"{meeting_id}:{index}")),
         "meetingId": meeting_id,
-        "speaker": seg.speaker or seg.channel.value,
+        # A system-channel segment no diarizer turn covers is still "them".
+        "speaker": seg.speaker
+        or (THEM if seg.channel is Channel.SYSTEM else seg.channel.value),
         "side": _side(seg.speaker, seg.channel),
         "channel": seg.channel.value,
         "startMs": seg.span.start_ms,
@@ -138,8 +141,12 @@ async def _lifespan(app):
         for module_name, function_name in _WORKER_CLOSERS:
             # Only a module already imported can have started one; never import it here.
             close = getattr(sys.modules.get(module_name), function_name, None)
-            if close is not None:
+            if close is None:
+                continue
+            try:
                 await asyncio.to_thread(close)
+            except Exception as error:  # noqa: BLE001 - the other workers must still stop
+                warnings.warn(f"{module_name}.{function_name} failed: {error!r}")
 
 
 def create_app(
@@ -157,7 +164,9 @@ def create_app(
         diarizer: an :class:`~hearing.interfaces.Diarizer` for both transcription
             endpoints, e.g. ``PyannoteDiarizer()``. ``None`` -> the channel trick.
             The stream endpoint hands a diarizer no audio, so an acoustic one labels
-            by channel there.
+            by channel there. A diarizer that names people sends the names to every
+            client, and to the agent when a client asks for a summary: with
+            ``identify=``, pass an explicit ``cors_origins`` and ``agent``.
         cors_origins: allowed CORS origins (default ``["*"]`` for local dev).
     """
     app = FastAPI(

@@ -139,7 +139,8 @@ async def live_transcribe(
     every segment. Diarization defaults to the free channel trick; the agent's
     ``on_segment`` is fired fire-and-forget; whatever it returns goes to
     ``on_insight(insight, segment)`` (sync or async), and is dropped without one.
-    Yields segments as utterances finalize.
+    Yields segments as utterances finalize. A failure of the source, the engine or
+    the diarizer is raised to the consumer.
 
     See the ``hearing-live-pipeline`` skill.
     """
@@ -157,6 +158,14 @@ async def live_transcribe(
                 return
             yield blk
 
+    async def _reporting_failure(work) -> None:
+        # Hand the error to the consumer: a dead channel task would stop draining its
+        # queue, and the router would wait on it for ever.
+        try:
+            await work
+        except Exception as error:  # noqa: BLE001 - re-raised by the consumer
+            await seg_q.put(error)
+
     async def _stt_for_channel(channel: Channel, q: asyncio.Queue) -> None:
         default_diar = ChannelTrickDiarizer()
         async for seg in engine.stream_transcribe(
@@ -165,9 +174,12 @@ async def live_transcribe(
             if not seg.meta.get("final"):  # downstream acts only on finalized turns
                 continue
             seg = seg.with_channel(channel)
-            if diarizer is not None:
-                seg = next(
-                    iter(diarizer.assign_speakers([seg], sample_rate=sample_rate))
+            if diarizer is not None:  # injected code: off the event loop
+                seg = await asyncio.to_thread(
+                    lambda s: next(
+                        iter(diarizer.assign_speakers([s], sample_rate=sample_rate))
+                    ),
+                    seg,
                 )
             elif channel is not Channel.MIXED:
                 seg = next(iter(default_diar.assign_speakers([seg])))
@@ -183,7 +195,8 @@ async def live_transcribe(
             if q is None:  # spin up a per-channel STT task on first sight
                 q = asyncio.Queue(maxsize=audio_queue_max)
                 chan_queues[channel] = q
-                stt_tasks.append(asyncio.create_task(_stt_for_channel(channel, q)))
+                work = _stt_for_channel(channel, q)
+                stt_tasks.append(asyncio.create_task(_reporting_failure(work)))
             await q.put(np.asarray(frames))  # backpressure to the source
         for q in chan_queues.values():
             await q.put(None)  # sentinel each channel
@@ -196,12 +209,14 @@ async def live_transcribe(
             await asyncio.gather(*agent_tasks, return_exceptions=True)
         await seg_q.put(None)  # final sentinel
 
-    sup = asyncio.create_task(_supervisor())
+    sup = asyncio.create_task(_reporting_failure(_supervisor()))
     try:
         while True:
             seg = await seg_q.get()
             if seg is None:
                 break
+            if isinstance(seg, Exception):
+                raise seg
             yield seg
     finally:
         sup.cancel()

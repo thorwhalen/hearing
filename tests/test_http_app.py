@@ -153,18 +153,45 @@ def test_shutdown_without_scribed_imports_nothing(monkeypatch):
 
 
 class FakeDiarizer:
+    def __init__(self):
+        self.got_audio = []
+
     def assign_speakers(self, segments, *, audio=None, sample_rate=None):
+        self.got_audio.append(audio is not None)
         return [s.with_speaker("Ada") for s in segments]
 
 
 def test_both_transcribe_endpoints_use_the_injected_diarizer():
-    client = TestClient(create_app(engine=FakeStreamingSTT(), diarizer=FakeDiarizer()))
+    diarizer = FakeDiarizer()
+    client = TestClient(create_app(engine=FakeStreamingSTT(), diarizer=diarizer))
     files = {"file": ("meeting.wav", _stereo_wav_bytes(), "audio/wav")}
     body = client.post("/api/transcribe", files=files).json()
     lines = client.post("/api/transcribe/stream", files=files).text.splitlines()
     streamed = [r["segment"] for r in map(json.loads, lines) if r["type"] == "segment"]
     for segments in (body["segments"], streamed):
         assert segments and {s["speaker"] for s in segments} == {"Ada"}
+        assert "me" in {s["side"] for s in segments}  # the mic keeps its lane
+    assert diarizer.got_audio[0] and not any(diarizer.got_audio[1:])
+
+
+def test_an_unlabelled_system_segment_is_them():
+    t = Transcript([TranscriptSegment("hi", TimeSpan(0, 1000), Channel.SYSTEM)])
+    assert transcript_to_payload(t, meeting_id="m", title="T")["meeting"]["participants"] == ["them"]
+
+
+def test_one_failing_closer_does_not_skip_the_next(monkeypatch):
+    closed = []
+
+    def boom():
+        raise RuntimeError("stuck")
+
+    monkeypatch.setitem(sys.modules, "scribed.diarize", types.SimpleNamespace(close_diarizers=boom))
+    fake = types.SimpleNamespace(close_speaker=lambda: closed.append(True))
+    monkeypatch.setitem(sys.modules, "voxy.speakers", fake)
+    with pytest.warns(UserWarning, match="close_diarizers"):
+        with TestClient(create_app(engine=FakeSTT())):
+            pass
+    assert closed == [True]
 
 
 def test_shutdown_stops_the_speaker_embedder_too(monkeypatch):

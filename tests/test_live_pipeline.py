@@ -10,6 +10,7 @@ import asyncio
 import numpy as np
 import pytest
 
+from hearing.capture import StreamingFileCapture
 from hearing.pipeline import live_transcribe
 from hearing.types import ME, THEM, Channel, TimeSpan, TranscriptSegment
 from hearing.vad import segment_utterances
@@ -115,3 +116,25 @@ def test_live_insights_reach_the_sink_sync_or_async(two_turn_stereo):
     assert len(got) == len(got_async) == 2
     assert {who for _, who in got} == {ME, THEM}
     assert all(i.startswith("insight for utt@") for i, _ in got)
+
+
+def test_a_failing_diarizer_is_raised_and_never_hangs(two_turn_stereo):
+    class Boom:
+        def assign_speakers(self, segments, **_):
+            raise RuntimeError("no audio")
+
+    class OneThenMore:
+        async def stream_transcribe(self, frames, *, sample_rate):
+            async for _ in frames:
+                yield TranscriptSegment("x", TimeSpan(0, 10), meta={"final": True})
+
+    async def run():
+        source = StreamingFileCapture(two_turn_stereo, block_ms=20)
+        stream = live_transcribe(
+            source=source, engine=OneThenMore(), diarizer=Boom(), audio_queue_max=2
+        )
+        async for _ in stream:
+            pass
+
+    with pytest.raises(RuntimeError, match="no audio"):
+        asyncio.run(asyncio.wait_for(run(), timeout=10))
