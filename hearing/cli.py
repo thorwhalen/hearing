@@ -280,10 +280,12 @@ def info() -> str:
         _check("whisperx", "WhisperX STT (align+diarize)  [hearing[whisperx]]")
     )
     lines.append(_check("anthropic", "Claude agent backend          [hearing[agents]]"))
-    lines.append(
-        _check("scribed.diarize", "speaker diarization          [hearing[diarize]]")
-    )
     import os
+    import shutil
+
+    # scribed.diarize ships with the core scribed; only the extra brings ``ps``.
+    uv = "uv found" if shutil.which("uv") else "uv NOT found"
+    lines.append(_check("ps", f"speaker diarization ({uv})  [hearing[diarize]]"))
 
     for env_var in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "DEEPGRAM_API_KEY"):
         key = "set" if os.getenv(env_var) else "NOT set"

@@ -27,7 +27,7 @@ its own development skill under `.claude/skills/`.
 | Pipeline facade `transcribe(...)` + `summarize(...)` (composition/DI) | ✅ done | `hearing/pipeline.py` |
 | `cw` CLI (`transcribe` / `summarize` / `info`) | ✅ done | `hearing/cli.py` |
 | Tests + runnable demo | ✅ done | `tests/`, `examples/demo_meeting.py` |
-| **Acoustic diarization** (pyannote) for *individual* remote speakers | 🔬 stubbed | `PyannoteDiarizer` implemented, untested (needs HF token) |
+| **Acoustic diarization** (pyannote) for *individual* remote speakers | 🔬 built | `PyannoteDiarizer` runs scribed's isolated runner; tested with fakes, not yet with a real model (needs HF token) |
 | **Live macOS capture source** (BlackHole / Core Audio taps → channels) | 🔬 partial | `DeviceCapture` (sounddevice) implemented but needs hardware to verify; `StreamingFileCapture` streams a file today |
 | Transcript persistence (`MeetingStore` over a dol/filesystem store) | ✅ done | `hearing/storage.py`; `transcribe --save`, `hearing meetings`; JSON round-trip |
 | Context-connected agents — RAG over project/meeting context | ✅ done | `hearing/context.py`: `Retriever`/`WebSearch` Protocols + `KeywordRetriever` (TF-IDF, offline) **and** `EmbeddingRetriever` (OpenAI semantic, verified live); `ClaudeAgent(retriever=, web_search=)`; `summarize --context-dir [--retriever keyword|embedding]`. Verified: summaries pull in facts only present in the context docs. |
