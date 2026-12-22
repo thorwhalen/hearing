@@ -22,12 +22,13 @@ import os
 import sys
 import tempfile
 import uuid
+import warnings
 from contextlib import asynccontextmanager, contextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from hearing.types import ME, Channel, Transcript
+from hearing.types import ME, THEM, Channel, Transcript
 
 try:
     from fastapi import FastAPI, File, Form, UploadFile
@@ -81,7 +82,9 @@ def segment_to_dict(seg, *, meeting_id: str, index: int) -> dict:
     return {
         "id": str(uuid.uuid5(_SEGMENT_NS, f"{meeting_id}:{index}")),
         "meetingId": meeting_id,
-        "speaker": seg.speaker or seg.channel.value,
+        # A system-channel segment no diarizer turn covers is still "them".
+        "speaker": seg.speaker
+        or (THEM if seg.channel is Channel.SYSTEM else seg.channel.value),
         "side": _side(seg.speaker, seg.channel),
         "channel": seg.channel.value,
         "startMs": seg.span.start_ms,
@@ -121,24 +124,33 @@ def _form_flag(value: Optional[str], *, default: bool) -> bool:
     return value.strip().lower() not in {"0", "false", "no", "off", ""}
 
 
+# (module, function) stopping each kind of worker a diarizer may start: pyannote's, and
+# the speaker embedder behind voxy's ``identify``.
+_WORKER_CLOSERS = (
+    ("scribed.diarize", "close_diarizers"),
+    ("voxy.speakers", "close_speaker"),
+)
+
+
 @asynccontextmanager
 async def _lifespan(app):
-    """On shutdown, stop the diarization workers this process started (they hold a model).
-
-    The endpoints pass no diarizer, so these come from a host process or an injected
-    engine that used scribed's diarization itself.
-    """
+    """On shutdown, stop the diarization workers this process started (they hold a model)."""
     try:
         yield
     finally:
-        # Only scribed, once imported, can have started one; never import it here.
-        close = getattr(sys.modules.get("scribed.diarize"), "close_diarizers", None)
-        if close is not None:
-            await asyncio.to_thread(close)
+        for module_name, function_name in _WORKER_CLOSERS:
+            # Only a module already imported can have started one; never import it here.
+            close = getattr(sys.modules.get(module_name), function_name, None)
+            if close is None:
+                continue
+            try:
+                await asyncio.to_thread(close)
+            except Exception as error:  # noqa: BLE001 - the other workers must still stop
+                warnings.warn(f"{module_name}.{function_name} failed: {error!r}")
 
 
 def create_app(
-    *, engine=None, agent=None, cors_origins: Optional[list] = None
+    *, engine=None, agent=None, diarizer=None, cors_origins: Optional[list] = None
 ) -> FastAPI:
     """Build the FastAPI app.
 
@@ -149,6 +161,12 @@ def create_app(
         agent: an :class:`~hearing.interfaces.AgentConsumer` for ``summarize=true``
             requests. ``None`` -> the default agent (Claude if available, else the
             offline extractive fallback).
+        diarizer: an :class:`~hearing.interfaces.Diarizer` for both transcription
+            endpoints, e.g. ``PyannoteDiarizer()``. ``None`` -> the channel trick.
+            The stream endpoint hands a diarizer no audio, so an acoustic one labels
+            by channel there. A diarizer that names people sends the names to every
+            client, and to the agent when a client asks for a summary: with
+            ``identify=``, pass an explicit ``cors_origins`` and ``agent``.
         cors_origins: allowed CORS origins (default ``["*"]`` for local dev).
     """
     app = FastAPI(
@@ -162,6 +180,7 @@ def create_app(
     )
     app.state.engine = engine
     app.state.agent = agent
+    app.state.diarizer = diarizer
     app.state.engine_cache = {}
 
     def _engine(name: str = "whisper", model: str = "base"):
@@ -211,6 +230,7 @@ def create_app(
                 transcribe,
                 audio_path,
                 engine=_engine(engine, model),
+                diarizer=app.state.diarizer,
                 language=language,
                 split=_form_flag(split, default=True),
             )
@@ -268,7 +288,9 @@ def create_app(
                 source = StreamingFileCapture(audio_path, block_ms=200)
                 i = 0
                 async for seg in live_transcribe(
-                    source=source, engine=_engine(engine, model)
+                    source=source,
+                    engine=_engine(engine, model),
+                    diarizer=app.state.diarizer,
                 ):
                     seg_dict = segment_to_dict(seg, meeting_id=meeting_id, index=i)
                     yield json.dumps({"type": "segment", "segment": seg_dict}) + "\n"

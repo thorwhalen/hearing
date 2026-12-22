@@ -10,6 +10,7 @@ import asyncio
 import numpy as np
 import pytest
 
+from hearing.capture import StreamingFileCapture
 from hearing.pipeline import live_transcribe
 from hearing.types import ME, THEM, Channel, TimeSpan, TranscriptSegment
 from hearing.vad import segment_utterances
@@ -115,3 +116,60 @@ def test_live_insights_reach_the_sink_sync_or_async(two_turn_stereo):
     assert len(got) == len(got_async) == 2
     assert {who for _, who in got} == {ME, THEM}
     assert all(i.startswith("insight for utt@") for i, _ in got)
+
+
+class _Raises:
+    def assign_speakers(self, segments, **_):
+        raise RuntimeError("diarizer broke")
+
+
+class _ReturnsNothing:
+    def assign_speakers(self, segments, **_):
+        return []
+
+
+class _SegmentPerBlock:
+    async def stream_transcribe(self, frames, *, sample_rate):
+        async for _ in frames:
+            yield TranscriptSegment("x", TimeSpan(0, 10), meta={"final": True})
+
+
+class _BrokenEngine:
+    async def stream_transcribe(self, frames, *, sample_rate):
+        raise RuntimeError("engine broke")
+        yield
+
+
+class _BrokenSource:
+    sample_rate = 16_000
+
+    async def astream(self):
+        raise RuntimeError("source broke")
+        yield
+
+
+@pytest.mark.parametrize(
+    "broken, error",
+    [
+        ({"diarizer": _Raises()}, "diarizer broke"),
+        ({"diarizer": _ReturnsNothing()}, "not enough values"),
+        ({"engine": _BrokenEngine()}, "engine broke"),
+        ({"source": _BrokenSource()}, "source broke"),
+    ],
+    ids=["diarizer", "empty-diarizer", "engine", "source"],
+)
+def test_a_failure_is_raised_and_never_hangs(two_turn_stereo, broken, error):
+    async def run():
+        stream = live_transcribe(
+            **{
+                "source": StreamingFileCapture(two_turn_stereo, block_ms=20),
+                "engine": _SegmentPerBlock(),
+                "audio_queue_max": 2,
+                **broken,
+            }
+        )
+        async for _ in stream:
+            pass
+
+    with pytest.raises((RuntimeError, ValueError), match=error):
+        asyncio.run(asyncio.wait_for(run(), timeout=10))
