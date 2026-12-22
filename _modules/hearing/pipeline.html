@@ -398,7 +398,8 @@
 <span class="sd">    every segment. Diarization defaults to the free channel trick; the agent's</span>
 <span class="sd">    ``on_segment`` is fired fire-and-forget; whatever it returns goes to</span>
 <span class="sd">    ``on_insight(insight, segment)`` (sync or async), and is dropped without one.</span>
-<span class="sd">    Yields segments as utterances finalize.</span>
+<span class="sd">    Yields segments as utterances finalize. A failure of the source, the engine or</span>
+<span class="sd">    the diarizer is raised to the consumer.</span>
 
 <span class="sd">    See the ``hearing-live-pipeline`` skill.</span>
 <span class="sd">    """</span>
@@ -409,12 +410,28 @@
     <span class="n">agent_tasks</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">asyncio</span><span class="o">.</span><span class="n">Task</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">sample_rate</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="s2">"sample_rate"</span><span class="p">,</span> <span class="mi">16_000</span><span class="p">))</span>
 
+    <span class="n">diarizer_lock</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>  <span class="c1"># one call at a time: it may keep state</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_diarize_one</span><span class="p">(</span><span class="n">seg</span><span class="p">:</span> <span class="n">TranscriptSegment</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TranscriptSegment</span><span class="p">:</span>
+        <span class="c1"># Unpacked, not next(): a StopIteration cannot cross back from the thread</span>
+        <span class="c1"># (before Python 3.12.x the await never completes).</span>
+        <span class="p">(</span><span class="n">labelled</span><span class="p">,)</span> <span class="o">=</span> <span class="n">diarizer</span><span class="o">.</span><span class="n">assign_speakers</span><span class="p">([</span><span class="n">seg</span><span class="p">],</span> <span class="n">sample_rate</span><span class="o">=</span><span class="n">sample_rate</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">labelled</span>
+
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_channel_frames</span><span class="p">(</span><span class="n">q</span><span class="p">:</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Queue</span><span class="p">):</span>
         <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
             <span class="n">blk</span> <span class="o">=</span> <span class="k">await</span> <span class="n">q</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">blk</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># end-of-channel sentinel</span>
                 <span class="k">return</span>
             <span class="k">yield</span> <span class="n">blk</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_reporting_failure</span><span class="p">(</span><span class="n">work</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># Hand the error to the consumer: a dead channel task would stop draining its</span>
+        <span class="c1"># queue, and the router would wait on it for ever.</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">await</span> <span class="n">work</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - re-raised by the consumer</span>
+            <span class="k">await</span> <span class="n">seg_q</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_stt_for_channel</span><span class="p">(</span><span class="n">channel</span><span class="p">:</span> <span class="n">Channel</span><span class="p">,</span> <span class="n">q</span><span class="p">:</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Queue</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">default_diar</span> <span class="o">=</span> <span class="n">ChannelTrickDiarizer</span><span class="p">()</span>
@@ -424,10 +441,9 @@
             <span class="k">if</span> <span class="ow">not</span> <span class="n">seg</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"final"</span><span class="p">):</span>  <span class="c1"># downstream acts only on finalized turns</span>
                 <span class="k">continue</span>
             <span class="n">seg</span> <span class="o">=</span> <span class="n">seg</span><span class="o">.</span><span class="n">with_channel</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">diarizer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">seg</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
-                    <span class="nb">iter</span><span class="p">(</span><span class="n">diarizer</span><span class="o">.</span><span class="n">assign_speakers</span><span class="p">([</span><span class="n">seg</span><span class="p">],</span> <span class="n">sample_rate</span><span class="o">=</span><span class="n">sample_rate</span><span class="p">))</span>
-                <span class="p">)</span>
+            <span class="k">if</span> <span class="n">diarizer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># injected code: off the event loop</span>
+                <span class="k">async</span> <span class="k">with</span> <span class="n">diarizer_lock</span><span class="p">:</span>
+                    <span class="n">seg</span> <span class="o">=</span> <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="n">_diarize_one</span><span class="p">,</span> <span class="n">seg</span><span class="p">)</span>
             <span class="k">elif</span> <span class="n">channel</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">Channel</span><span class="o">.</span><span class="n">MIXED</span><span class="p">:</span>
                 <span class="n">seg</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">default_diar</span><span class="o">.</span><span class="n">assign_speakers</span><span class="p">([</span><span class="n">seg</span><span class="p">])))</span>
             <span class="k">if</span> <span class="n">agent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -442,7 +458,8 @@
             <span class="k">if</span> <span class="n">q</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># spin up a per-channel STT task on first sight</span>
                 <span class="n">q</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Queue</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="n">audio_queue_max</span><span class="p">)</span>
                 <span class="n">chan_queues</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="o">=</span> <span class="n">q</span>
-                <span class="n">stt_tasks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="n">_stt_for_channel</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">q</span><span class="p">)))</span>
+                <span class="n">work</span> <span class="o">=</span> <span class="n">_stt_for_channel</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">q</span><span class="p">)</span>
+                <span class="n">stt_tasks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="n">_reporting_failure</span><span class="p">(</span><span class="n">work</span><span class="p">)))</span>
             <span class="k">await</span> <span class="n">q</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">frames</span><span class="p">))</span>  <span class="c1"># backpressure to the source</span>
         <span class="k">for</span> <span class="n">q</span> <span class="ow">in</span> <span class="n">chan_queues</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
             <span class="k">await</span> <span class="n">q</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>  <span class="c1"># sentinel each channel</span>
@@ -455,12 +472,14 @@
             <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span><span class="o">*</span><span class="n">agent_tasks</span><span class="p">,</span> <span class="n">return_exceptions</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">await</span> <span class="n">seg_q</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>  <span class="c1"># final sentinel</span>
 
-    <span class="n">sup</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="n">_supervisor</span><span class="p">())</span>
+    <span class="n">sup</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="n">_reporting_failure</span><span class="p">(</span><span class="n">_supervisor</span><span class="p">()))</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
             <span class="n">seg</span> <span class="o">=</span> <span class="k">await</span> <span class="n">seg_q</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">seg</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">break</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">seg</span><span class="p">,</span> <span class="ne">Exception</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="n">seg</span>
             <span class="k">yield</span> <span class="n">seg</span>
     <span class="k">finally</span><span class="p">:</span>
         <span class="n">sup</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
@@ -606,7 +625,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=b4d262a5"></script>
+</div><script src="../../_static/documentation_options.js?v=1d9216c3"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

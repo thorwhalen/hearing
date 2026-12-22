@@ -190,7 +190,8 @@ never stalls capture (backpressure) and the channel “me vs them” label rides
 every segment. Diarization defaults to the free channel trick; the agent’s
 `on_segment` is fired fire-and-forget; whatever it returns goes to
 `on_insight(insight, segment)` (sync or async), and is dropped without one.
-Yields segments as utterances finalize.
+Yields segments as utterances finalize. A failure of the source, the engine or
+the diarizer is raised to the consumer.
 
 See the `hearing-live-pipeline` skill.
 

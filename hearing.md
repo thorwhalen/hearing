@@ -1,4 +1,4 @@
-> built 2026-12-22 19:28 UTC from 6120e5e (main) · hearing 0.0.24. Details: build_info.json
+> built 2026-12-22 19:42 UTC from de177aa (main) · hearing 0.0.25. Details: build_info.json
 
 # index.html.md
 
@@ -374,7 +374,8 @@ never stalls capture (backpressure) and the channel “me vs them” label rides
 every segment. Diarization defaults to the free channel trick; the agent’s
 `on_segment` is fired fire-and-forget; whatever it returns goes to
 `on_insight(insight, segment)` (sync or async), and is dropped without one.
-Yields segments as utterances finalize.
+Yields segments as utterances finalize. A failure of the source, the engine or
+the diarizer is raised to the consumer.
 
 See the `hearing-live-pipeline` skill.
 
@@ -1386,7 +1387,8 @@ never stalls capture (backpressure) and the channel “me vs them” label rides
 every segment. Diarization defaults to the free channel trick; the agent’s
 `on_segment` is fired fire-and-forget; whatever it returns goes to
 `on_insight(insight, segment)` (sync or async), and is dropped without one.
-Yields segments as utterances finalize.
+Yields segments as utterances finalize. A failure of the source, the engine or
+the diarizer is raised to the consumer.
 
 See the `hearing-live-pipeline` skill.
 
@@ -2158,16 +2160,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 19:28 UTC** from commit 6120e5e on branch main, for **hearing 0.0.24** (from pyproject.toml).
+This documentation was built on **2026-12-22 19:42 UTC** from commit de177aa on branch main, for **hearing 0.0.25** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.25) is behind the latest release on PyPI (0.0.26): `pip install hearing` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 6120e5ee84699d1ea055e89da5abe213f0fca862 |
+| Commit              | de177aac2373b33104ef0afe901c1d0835948edf |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2178,9 +2182,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/hearing                                                            |
-| Run          | 51148935471                                                                   |
+| Run          | 51151943029                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 6120e5ee84699d1ea055e89da5abe213f0fca862 (in the history of the built commit) |
+| Event commit | de177aac2373b33104ef0afe901c1d0835948edf (in the history of the built commit) |
 
 ## Tools
 
@@ -2205,13 +2209,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.24, the same as the documented version.
+Latest release: 0.0.26, newer than the documented version (0.0.25).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout 6120e5ee84699d1ea055e89da5abe213f0fca862
+git checkout de177aac2373b33104ef0afe901c1d0835948edf
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
