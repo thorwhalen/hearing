@@ -91,6 +91,11 @@ class PyannoteDiarizer:
     when given (the way to run pyannote in hearing's own environment). ``hf_token``,
     when set and ``HF_TOKEN`` is not, is exported for scribed's worker. Tests use
     either seam, with no model and no token.
+
+    ``identify`` names the voices it recognises (off by default): scribed's
+    ``(wav_path, turns) -> {cluster: {"label", ...}}``, or a ``"module:factory"``
+    reference such as ``"voxy.voiceprints:identifier"``. A matched cluster's segments
+    carry the person's name, the others stay ``spk_*``. Not used with ``pipeline``.
     """
 
     model: str = "pyannote/speaker-diarization-3.1"
@@ -99,6 +104,7 @@ class PyannoteDiarizer:
     me_label: SpeakerLabel = ME
     pipeline: Optional[Callable[[dict], Any]] = None
     diarizer: Optional[Callable[..., Any]] = None
+    identify: Any = None
 
     def _turns(self, audio: np.ndarray, sample_rate: int) -> list[tuple[int, int, str]]:
         """``(start_ms, end_ms, label)`` turns of ``audio``, from the pipeline in use."""
@@ -115,7 +121,12 @@ class PyannoteDiarizer:
                 for t, _, label in diarization.itertracks(yield_label=True)
             ]
         try:
-            from scribed.diarize import diarize, pyannote_diarizer
+            from scribed.diarize import (
+                diarize,
+                mono_16k_wav,
+                pyannote_diarizer,
+                resolve_identify,
+            )
         except ImportError as e:  # pragma: no cover - guidance path
             raise ImportError(
                 "PyannoteDiarizer needs scribed's diarization (scribed>=0.0.26). "
@@ -124,14 +135,22 @@ class PyannoteDiarizer:
                 "Tip: the ChannelTrickDiarizer needs none of this and already "
                 "gives you 'me vs them' for free."
             ) from e
+        identify = resolve_identify(self.identify)  # before the model runs
+        names: dict = {}
         with _hf_token_env(self.hf_token):  # scribed's worker reads it when it starts
             diarizer = self.diarizer or pyannote_diarizer(model=self.model)
-            turns = diarize(audio, diarizer=diarizer, sample_rate=sample_rate)
+            if identify is None:
+                turns = diarize(audio, diarizer=diarizer, sample_rate=sample_rate)
+            else:  # one 16 kHz copy, read by the diarizer and then the identifier
+                with mono_16k_wav(audio, sample_rate=sample_rate) as wav:
+                    turns = diarize(wav, diarizer=diarizer)
+                    names = identify(wav, turns) if turns else {}
         return [
             (
                 round(t.start * 1000),
                 round(t.end * 1000),
-                f"{self.speaker_prefix}{t.cluster}",
+                (names.get(t.cluster) or {}).get("label")
+                or f"{self.speaker_prefix}{t.cluster}",
             )
             for t in turns
         ]

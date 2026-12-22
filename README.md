@@ -129,7 +129,7 @@ from hearing.stt import OpenAISTT  # or DeepgramSTT, MLXSTT, WhisperXSTT
 transcribe(
     "meeting.wav",
     engine=OpenAISTT(),  # cloud STT — one line vs FasterWhisperSTT()
-    diarizer=PyannoteDiarizer(),  # upgrade from the channel trick
+    diarizer=PyannoteDiarizer(),  # upgrade from the channel trick; identify="voxy.voiceprints:identifier" names enrolled voices
     agent=ClaudeAgent(context="prior meeting takeaways..."),  # or ExtractiveAgent()
 )
 ```

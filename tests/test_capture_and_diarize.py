@@ -221,3 +221,28 @@ def test_the_scribed_path_hands_over_a_16k_mono_wav_and_a_missed_turn_stays_unla
     )
     assert seen["rate"] == 16000 and len(seen["shape"]) == 1  # resampled, mono
     assert out[0].speaker is None  # no turn covers it: left for the caller
+
+
+def test_identify_names_matched_voices_and_leaves_the_rest():
+    import numpy as np
+    from scribed.diarize import as_turns
+
+    from hearing.diarize import PyannoteDiarizer
+    from hearing.types import Channel
+
+    seen = {}
+
+    def identify(wav_path, turns):
+        seen["wav"] = wav_path
+        return {turns[0].cluster: {"label": "Ada"}}
+
+    diarizer = lambda wav, **_: as_turns([(0.0, 0.5, "S0"), (0.5, 1.0, "S1")])
+    out = list(
+        PyannoteDiarizer(diarizer=diarizer, identify=identify).assign_speakers(
+            [_seg("a", 0, 500, Channel.SYSTEM), _seg("b", 500, 1000, Channel.SYSTEM)],
+            audio=np.zeros(16000, dtype=np.float32),
+            sample_rate=16000,
+        )
+    )
+    assert [s.speaker for s in out] == ["Ada", "spk_S1"]
+    assert seen["wav"].endswith(".wav")
