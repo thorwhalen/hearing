@@ -144,7 +144,7 @@ diarizer = PyannoteDiarizer(
 for seg in diarizer.assign_speakers(segments, audio=system_audio, sample_rate=sr):
     seg.speaker  # "spk_..." for each remote speaker; pre-labeled segments pass through
 ```
-Internally it snaps pyannote's float-second turn boundaries to integer ms, then `_best_overlap` picks the most-overlapping turn per segment and `.with_speaker(...)` writes it in. If no audio is supplied it falls back to the `ChannelTrickDiarizer`. Both diarizers satisfy the same `Diarizer` Protocol, so the pipeline swaps one for the other by dependency injection (same pattern [[hearing-stt]] uses for the STT engine).
+Internally it snaps pyannote's float-second turn boundaries to integer ms, then `scribed.diarize.turn_for` picks the most-overlapping turn per segment (else the nearest within `nearest_s`) and `.with_speaker(...)` writes it in. If no audio is supplied it falls back to the `ChannelTrickDiarizer`. Both diarizers satisfy the same `Diarizer` Protocol, so the pipeline swaps one for the other by dependency injection (same pattern [[hearing-stt]] uses for the STT engine).
 
 **Merging into one timeline:** mic-channel segments labeled `"me"` (from `ChannelTrickDiarizer`) + system-channel segments labeled by the acoustic diarizer share one integer-ms time axis — `hearing.types.merge_segments` interleaves them by start time. Resolve overlap by source priority (channel `"me"` wins for the mic interval) or keep both as overlapping segments (`annotation-systems` allows overlap by design — that *is* crosstalk, real signal). Use an interval tree (`intervaltree`, Apache-2.0) for overlap queries when joining diarized segments to transcript word spans.
 

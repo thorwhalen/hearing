@@ -72,7 +72,7 @@ class PyannoteDiarizer:
     """Acoustic diarization via ``pyannote.audio`` (the upgrade path).
 
     Runs the pretrained pipeline over the audio, then assigns each segment the
-    speaker whose diarized turn overlaps it most. It runs on the *system* channel
+    speaker whose diarized turn overlaps it most (or the nearest close one). It runs on the *system* channel
     only: ``MIC`` segments are labelled ``me_label`` for free (the channel trick),
     and the model is not run at all when there is nothing left to diarize. Pass
     the system-channel audio as ``audio`` (``transcribe`` does).
@@ -83,7 +83,8 @@ class PyannoteDiarizer:
     (scribed's ``diarize`` extra, which needs ``uv``), a Hugging Face token in
     ``HF_TOKEN`` and the pyannote model licenses accepted. ``model`` is a pyannote
     pipeline scribed knows (3.1, or community-1 with pyannote 4). Each segment takes the
-    turn overlapping it most.
+    turn overlapping it most, else the nearest one within ``nearest_s`` seconds
+    (``scribed.diarize.turn_for``), else it stays unlabelled.
 
     Two seams: ``diarizer`` is scribed's ``(wav_path, **options) -> turns`` (default
     ``scribed.diarize.pyannote_diarizer(model=model)``), and ``pipeline`` is the
@@ -111,6 +112,7 @@ class PyannoteDiarizer:
     pipeline: Optional[Callable[[dict], Any]] = None
     diarizer: Optional[Callable[..., Any]] = None
     identify: Any = None
+    nearest_s: Optional[float] = None  # None: scribed's default (one second)
 
     def _turns(self, audio: np.ndarray, sample_rate: int) -> list[tuple[int, int, str]]:
         """``(start_ms, end_ms, label)`` turns of ``audio``, from the pipeline in use."""
@@ -202,13 +204,21 @@ class PyannoteDiarizer:
             )
             return
 
-        turns = self._turns(audio, sample_rate)
+        from scribed.diarize import Turn, turn_for
+
+        turns = [
+            Turn(start / 1000, end / 1000, label)
+            for start, end, label in self._turns(audio, sample_rate)
+        ]
+        near = {} if self.nearest_s is None else {"nearest_s": self.nearest_s}
         for seg in segments:
             if seg.speaker is not None:
                 yield seg
                 continue
-            label = _best_overlap(seg.span.start_ms, seg.span.end_ms, turns)
-            yield seg.with_speaker(label) if label else seg
+            turn = turn_for(
+                seg.span.start_ms / 1000, seg.span.end_ms / 1000, turns, **near
+            )
+            yield seg.with_speaker(turn.cluster) if turn else seg
 
 
 # One thread at a time swaps the process-wide HF_TOKEN: overlapping swaps would restore
@@ -249,15 +259,3 @@ def _as_torch(audio: np.ndarray):
     except ImportError:
         return wave
     return torch.from_numpy(wave)
-
-
-def _best_overlap(
-    start_ms: int, end_ms: int, turns: list[tuple[int, int, str]]
-) -> Optional[str]:
-    """Return the label of the diarized turn with the largest overlap, if any."""
-    best_label, best_overlap = None, 0
-    for t_start, t_end, label in turns:
-        overlap = max(0, min(end_ms, t_end) - max(start_ms, t_start))
-        if overlap > best_overlap:
-            best_label, best_overlap = label, overlap
-    return best_label
