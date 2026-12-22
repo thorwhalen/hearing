@@ -1,5 +1,6 @@
 """Tests for channel handling (capture) and the channel-trick diarizer."""
 
+import pytest
 import numpy as np
 
 from hearing.capture import resample, rms_energy, split_channels, to_mono
@@ -221,3 +222,38 @@ def test_the_scribed_path_hands_over_a_16k_mono_wav_and_a_missed_turn_stays_unla
     )
     assert seen["rate"] == 16000 and len(seen["shape"]) == 1  # resampled, mono
     assert out[0].speaker is None  # no turn covers it: left for the caller
+
+
+@pytest.mark.parametrize("name, shown", [("Ada", "Ada"), ("me", "spk_S0")])
+def test_identify_names_matched_voices_and_leaves_the_rest(name, shown, monkeypatch):
+    import os
+
+    import numpy as np
+    from scribed.diarize import as_turns
+
+    from hearing.diarize import PyannoteDiarizer
+    from hearing.types import Channel
+
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    seen = {}
+
+    def diarizer(wav, **_):
+        seen["diarized"], seen["token"] = wav, os.environ.get("HF_TOKEN")
+        return as_turns([(0.0, 0.5, "S0"), (0.5, 1.0, "S1")])
+
+    def identify(wav_path, turns):
+        assert wav_path == seen["diarized"] and os.path.exists(wav_path)
+        assert "HF_TOKEN" not in os.environ  # not handed to third-party code
+        return {turns[0].cluster: {"label": name}}
+
+    out = list(
+        PyannoteDiarizer(
+            diarizer=diarizer, identify=identify, hf_token="tok"
+        ).assign_speakers(
+            [_seg("a", 0, 500, Channel.SYSTEM), _seg("b", 500, 1000, Channel.SYSTEM)],
+            audio=np.zeros(16000, dtype=np.float32),
+            sample_rate=16000,
+        )
+    )
+    assert [s.speaker for s in out] == [shown, "spk_S1"]
+    assert seen["token"] == "tok"

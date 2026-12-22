@@ -91,6 +91,14 @@ class PyannoteDiarizer:
     when given (the way to run pyannote in hearing's own environment). ``hf_token``,
     when set and ``HF_TOKEN`` is not, is exported for scribed's worker. Tests use
     either seam, with no model and no token.
+
+    ``identify`` names the voices it recognises (off by default): scribed's
+    ``(wav_path, turns) -> {cluster: {"label", ...}}``, or a ``"module:factory"``
+    reference such as ``"voxy.voiceprints:identifier"``. A matched cluster's segments
+    carry the person's name, the others stay ``spk_*`` (as does a name equal to
+    ``me_label``, "them" or a ``spk_`` label). Needs ``pip install 'voxy[who]'`` for
+    voxy's. Names then go wherever the transcript does (a cloud agent included). An
+    ``identify`` that raises fails the call. It cannot be combined with ``pipeline``.
     """
 
     model: str = "pyannote/speaker-diarization-3.1"
@@ -99,10 +107,13 @@ class PyannoteDiarizer:
     me_label: SpeakerLabel = ME
     pipeline: Optional[Callable[[dict], Any]] = None
     diarizer: Optional[Callable[..., Any]] = None
+    identify: Any = None
 
     def _turns(self, audio: np.ndarray, sample_rate: int) -> list[tuple[int, int, str]]:
         """``(start_ms, end_ms, label)`` turns of ``audio``, from the pipeline in use."""
         if self.pipeline is not None:
+            if self.identify is not None:
+                raise ValueError("identify needs scribed's runner, not pipeline=")
             diarization = self.pipeline(
                 {"waveform": _as_torch(audio), "sample_rate": sample_rate}
             )
@@ -115,7 +126,12 @@ class PyannoteDiarizer:
                 for t, _, label in diarization.itertracks(yield_label=True)
             ]
         try:
-            from scribed.diarize import diarize, pyannote_diarizer
+            from scribed.diarize import (
+                diarize,
+                mono_16k_wav,
+                pyannote_diarizer,
+                resolve_identify,
+            )
         except ImportError as e:  # pragma: no cover - guidance path
             raise ImportError(
                 "PyannoteDiarizer needs scribed's diarization (scribed>=0.0.26). "
@@ -124,17 +140,39 @@ class PyannoteDiarizer:
                 "Tip: the ChannelTrickDiarizer needs none of this and already "
                 "gives you 'me vs them' for free."
             ) from e
-        with _hf_token_env(self.hf_token):  # scribed's worker reads it when it starts
-            diarizer = self.diarizer or pyannote_diarizer(model=self.model)
-            turns = diarize(audio, diarizer=diarizer, sample_rate=sample_rate)
+        identify = resolve_identify(self.identify)  # before the model runs
+
+        def turns_of(source, **options):
+            with _hf_token_env(self.hf_token):  # for scribed's worker only
+                diarizer = self.diarizer or pyannote_diarizer(model=self.model)
+                return diarize(source, diarizer=diarizer, **options)
+
+        names: dict = {}
+        if identify is None:
+            turns = turns_of(audio, sample_rate=sample_rate)
+        else:  # one 16 kHz copy, read by the diarizer and then the identifier
+            with mono_16k_wav(audio, sample_rate=sample_rate) as wav:
+                turns = turns_of(wav)
+                names = identify(wav, turns) if turns else {}
         return [
             (
                 round(t.start * 1000),
                 round(t.end * 1000),
-                f"{self.speaker_prefix}{t.cluster}",
+                self._speaker(t.cluster, names),
             )
             for t in turns
         ]
+
+    def _speaker(self, cluster: str, names: dict) -> str:
+        """The enrolled name, else ``spk_*``; a name that would read as another speaker is not used."""
+        name = (names.get(cluster) or {}).get("label")
+        if (
+            not name
+            or name in (self.me_label, THEM)
+            or name.startswith(self.speaker_prefix)
+        ):
+            return f"{self.speaker_prefix}{cluster}"
+        return name
 
     def assign_speakers(
         self,
