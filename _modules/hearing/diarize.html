@@ -276,8 +276,9 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">contextmanager</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Optional</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -351,8 +352,10 @@
 <span class="sd">    in-process pyannote form, any callable ``({"waveform", "sample_rate"}) -&gt;</span>
 <span class="sd">    annotation`` (an object with ``itertracks(yield_label=True)``), which takes over</span>
 <span class="sd">    when given (the way to run pyannote in hearing's own environment). ``hf_token``,</span>
-<span class="sd">    when set and ``HF_TOKEN`` is not, is exported for scribed's worker. Tests use</span>
-<span class="sd">    either seam, with no model and no token.</span>
+<span class="sd">    when set, else ``HUGGINGFACE_TOKEN`` (hearing's old name), takes the place of</span>
+<span class="sd">    ``HF_TOKEN`` for the diarization call; scribed reads it when it starts the worker</span>
+<span class="sd">    for a model, and later calls reuse that worker. Calls with a token run one at a</span>
+<span class="sd">    time in a process. Tests use either seam, with no model and no token.</span>
 
 <span class="sd">    ``identify`` names the voices it recognises (off by default): scribed's</span>
 <span class="sd">    ``(wav_path, turns) -&gt; {cluster: {"label", ...}}``, or a ``"module:factory"``</span>
@@ -364,7 +367,7 @@
 <span class="sd">    """</span>
 
     <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"pyannote/speaker-diarization-3.1"</span>
-    <span class="n">hf_token</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">hf_token</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>  <span class="c1"># a secret</span>
     <span class="n">speaker_prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"spk_"</span>
     <span class="n">me_label</span><span class="p">:</span> <span class="n">SpeakerLabel</span> <span class="o">=</span> <span class="n">ME</span>
     <span class="n">pipeline</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">dict</span><span class="p">],</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
@@ -474,6 +477,13 @@
 
 
 
+<span class="c1"># One thread at a time swaps the process-wide HF_TOKEN: overlapping swaps would restore</span>
+<span class="c1"># each other's value and leave a token behind. Re-entrant, so that a diarizer may use</span>
+<span class="c1"># another one; one that waits for *another thread* that swaps would still deadlock.</span>
+<span class="c1"># Calls without a token do not take it, and can see another call's token meanwhile.</span>
+<span class="n">_HF_ENV_LOCK</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">RLock</span><span class="p">()</span>
+
+
 <span class="nd">@contextmanager</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">_hf_token_env</span><span class="p">(</span><span class="n">token</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]):</span>
 <span class="w">    </span><span class="sd">"""For the block, ``HF_TOKEN`` is ``token`` (else ``HUGGINGFACE_TOKEN``, hearing's old name), then as it was."""</span>
@@ -481,15 +491,16 @@
     <span class="k">if</span> <span class="ow">not</span> <span class="n">token</span><span class="p">:</span>
         <span class="k">yield</span>
         <span class="k">return</span>
-    <span class="n">before</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"HF_TOKEN"</span><span class="p">)</span>
-    <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"HF_TOKEN"</span><span class="p">]</span> <span class="o">=</span> <span class="n">token</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="k">yield</span>
-    <span class="k">finally</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"HF_TOKEN"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"HF_TOKEN"</span><span class="p">]</span> <span class="o">=</span> <span class="n">before</span>
+    <span class="k">with</span> <span class="n">_HF_ENV_LOCK</span><span class="p">:</span>
+        <span class="n">before</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"HF_TOKEN"</span><span class="p">)</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"HF_TOKEN"</span><span class="p">]</span> <span class="o">=</span> <span class="n">token</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">yield</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"HF_TOKEN"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"HF_TOKEN"</span><span class="p">]</span> <span class="o">=</span> <span class="n">before</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_as_torch</span><span class="p">(</span><span class="n">audio</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
@@ -544,7 +555,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=f5b15773"></script>
+</div><script src="../../_static/documentation_options.js?v=5cf12315"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

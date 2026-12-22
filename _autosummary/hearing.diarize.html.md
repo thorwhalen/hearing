@@ -71,8 +71,10 @@ Two seams: `diarizer` is scribed’s `(wav_path, **options) -> turns` (default
 in-process pyannote form, any callable `({"waveform", "sample_rate"}) ->
 annotation` (an object with `itertracks(yield_label=True)`), which takes over
 when given (the way to run pyannote in hearing’s own environment). `hf_token`,
-when set and `HF_TOKEN` is not, is exported for scribed’s worker. Tests use
-either seam, with no model and no token.
+when set, else `HUGGINGFACE_TOKEN` (hearing’s old name), takes the place of
+`HF_TOKEN` for the diarization call; scribed reads it when it starts the worker
+for a model, and later calls reuse that worker. Calls with a token run one at a
+time in a process. Tests use either seam, with no model and no token.
 
 `identify` names the voices it recognises (off by default): scribed’s
 `(wav_path, turns) -> {cluster: {"label", ...}}`, or a `"module:factory"`

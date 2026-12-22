@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-22 18:49 UTC** from commit 44a071d on branch main, for **hearing 0.0.22** (from pyproject.toml).
+This documentation was built on **2026-12-22 19:00 UTC** from commit 8fd1e9d on branch main, for **hearing 0.0.23** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 44a071df9df04d97e06a388766e77db8c24da680 |
+| Commit              | 8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/hearing                                                            |
-| Run          | 51140337270                                                                   |
+| Run          | 51142852920                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 44a071df9df04d97e06a388766e77db8c24da680 (in the history of the built commit) |
+| Event commit | 8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +47,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.22, the same as the documented version.
+Latest release: 0.0.23, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout 44a071df9df04d97e06a388766e77db8c24da680
+git checkout 8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -551,10 +551,12 @@
         <span class="n">_check</span><span class="p">(</span><span class="s2">"whisperx"</span><span class="p">,</span> <span class="s2">"WhisperX STT (align+diarize)  [hearing[whisperx]]"</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_check</span><span class="p">(</span><span class="s2">"anthropic"</span><span class="p">,</span> <span class="s2">"Claude agent backend          [hearing[agents]]"</span><span class="p">))</span>
-    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-        <span class="n">_check</span><span class="p">(</span><span class="s2">"scribed.diarize"</span><span class="p">,</span> <span class="s2">"speaker diarization          [hearing[diarize]]"</span><span class="p">)</span>
-    <span class="p">)</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
+
+    <span class="c1"># scribed.diarize ships with the core scribed; only the extra brings ``ps``.</span>
+    <span class="n">uv</span> <span class="o">=</span> <span class="s2">"uv found"</span> <span class="k">if</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"uv"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"uv NOT found"</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_check</span><span class="p">(</span><span class="s2">"ps"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"speaker diarization (</span><span class="si">{</span><span class="n">uv</span><span class="si">}</span><span class="s2">)  [hearing[diarize]]"</span><span class="p">))</span>
 
     <span class="k">for</span> <span class="n">env_var</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ANTHROPIC_API_KEY"</span><span class="p">,</span> <span class="s2">"OPENAI_API_KEY"</span><span class="p">,</span> <span class="s2">"DEEPGRAM_API_KEY"</span><span class="p">):</span>
         <span class="n">key</span> <span class="o">=</span> <span class="s2">"set"</span> <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="n">env_var</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"NOT set"</span>
@@ -643,7 +645,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=f5b15773"></script>
+</div><script src="../../_static/documentation_options.js?v=5cf12315"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
