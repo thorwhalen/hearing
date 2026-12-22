@@ -19,9 +19,10 @@ real annotation objects, not stringized forward refs, to build its request model
 
 import asyncio
 import os
+import sys
 import tempfile
 import uuid
-from contextlib import contextmanager, suppress
+from contextlib import asynccontextmanager, contextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -120,6 +121,18 @@ def _form_flag(value: Optional[str], *, default: bool) -> bool:
     return value.strip().lower() not in {"0", "false", "no", "off", ""}
 
 
+@asynccontextmanager
+async def _lifespan(app):
+    """On shutdown, stop the diarization workers this process started (they hold a model)."""
+    try:
+        yield
+    finally:
+        # Only scribed, once imported, can have started one; never import it here.
+        close = getattr(sys.modules.get("scribed.diarize"), "close_diarizers", None)
+        if close is not None:
+            await asyncio.to_thread(close)
+
+
 def create_app(
     *, engine=None, agent=None, cors_origins: Optional[list] = None
 ) -> FastAPI:
@@ -134,7 +147,9 @@ def create_app(
             offline extractive fallback).
         cors_origins: allowed CORS origins (default ``["*"]`` for local dev).
     """
-    app = FastAPI(title="hearing", summary="Meeting transcription & AI agents")
+    app = FastAPI(
+        title="hearing", summary="Meeting transcription & AI agents", lifespan=_lifespan
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cors_origins or ["*"],

@@ -2,6 +2,8 @@
 
 import io
 import json
+import sys
+import types
 
 import numpy as np
 import pytest
@@ -132,3 +134,19 @@ def test_split_form_field_defaults_on_and_can_be_turned_off():
     on = client.post("/api/transcribe", files=files).json()
     off = client.post("/api/transcribe", files=files, data={"split": "false"}).json()
     assert on["meeting"]["segmentCount"] == 2 and off["meeting"]["segmentCount"] == 1
+
+
+def test_shutdown_stops_the_diarization_workers(monkeypatch):
+    closed = []
+    fake = types.SimpleNamespace(close_diarizers=lambda: closed.append(True))
+    monkeypatch.setitem(sys.modules, "scribed.diarize", fake)
+    with TestClient(create_app(engine=FakeSTT())):
+        assert not closed
+    assert closed == [True]
+
+
+def test_shutdown_without_scribed_imports_nothing(monkeypatch):
+    monkeypatch.delitem(sys.modules, "scribed.diarize", raising=False)
+    with TestClient(create_app(engine=FakeSTT())):
+        pass
+    assert "scribed.diarize" not in sys.modules
