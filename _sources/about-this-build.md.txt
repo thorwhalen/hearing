@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-22 19:00 UTC** from commit <a href="https://github.com/thorwhalen/hearing/commit/8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a"><code>8fd1e9d</code></a> on branch <code>main</code>, for **hearing 0.0.23** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-22 19:28 UTC** from commit <a href="https://github.com/thorwhalen/hearing/commit/6120e5ee84699d1ea055e89da5abe213f0fca862"><code>6120e5e</code></a> on branch <code>main</code>, for **hearing 0.0.24** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,7 +15,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/thorwhalen/hearing/commit/8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a"><code>8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a</code></a> |
+| Commit | <a href="https://github.com/thorwhalen/hearing/commit/6120e5ee84699d1ea055e89da5abe213f0fca862"><code>6120e5ee84699d1ea055e89da5abe213f0fca862</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>thorwhalen/hearing</code> |
-| Run | <a href="https://github.com/thorwhalen/hearing/actions/runs/51142852920">51142852920</a> |
+| Run | <a href="https://github.com/thorwhalen/hearing/actions/runs/51148935471">51148935471</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a</code> (in the history of the built commit) |
+| Event commit | <code>6120e5ee84699d1ea055e89da5abe213f0fca862</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +53,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/hearing/0.0.23/">0.0.23</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/hearing/0.0.24/">0.0.24</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout 8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a
+git checkout 6120e5ee84699d1ea055e89da5abe213f0fca862
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -1,4 +1,4 @@
-> built 2026-12-22 19:00 UTC from 8fd1e9d (main) · hearing 0.0.23. Details: build_info.json
+> built 2026-12-22 19:28 UTC from 6120e5e (main) · hearing 0.0.24. Details: build_info.json
 
 # index.html.md
 
@@ -1185,14 +1185,14 @@ Yield segments with `.speaker` set from their `.channel`.
 * **Return type:**
   [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`TranscriptSegment`](_autosummary/hearing.types.html.md#hearing.types.TranscriptSegment)]
 
-### *class* hearing.diarize.PyannoteDiarizer(model='pyannote/speaker-diarization-3.1', hf_token=None, speaker_prefix='spk_', me_label='me', pipeline=None, diarizer=None, identify=None)
+### *class* hearing.diarize.PyannoteDiarizer(model='pyannote/speaker-diarization-3.1', hf_token=None, speaker_prefix='spk_', me_label='me', pipeline=None, diarizer=None, identify=None, nearest_s=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Acoustic diarization via `pyannote.audio` (the upgrade path).
 
 Runs the pretrained pipeline over the audio, then assigns each segment the
-speaker whose diarized turn overlaps it most. It runs on the *system* channel
+speaker whose diarized turn overlaps it most (or the nearest close one). It runs on the *system* channel
 only: `MIC` segments are labelled `me_label` for free (the channel trick),
 and the model is not run at all when there is nothing left to diarize. Pass
 the system-channel audio as `audio` (`transcribe` does).
@@ -1203,7 +1203,8 @@ installed into hearing’s own environment): `pip install hearing[diarize]`
 (scribed’s `diarize` extra, which needs `uv`), a Hugging Face token in
 `HF_TOKEN` and the pyannote model licenses accepted. `model` is a pyannote
 pipeline scribed knows (3.1, or community-1 with pyannote 4). Each segment takes the
-turn overlapping it most.
+turn overlapping it most, else the nearest one within `nearest_s` seconds
+(`scribed.diarize.turn_for`), else it stays unlabelled.
 
 Two seams: `diarizer` is scribed’s `(wav_path, **options) -> turns` (default
 `scribed.diarize.pyannote_diarizer(model=model)`), and `pipeline` is the
@@ -1225,7 +1226,7 @@ voxy’s. Names then go wherever the transcript does (a cloud agent included). A
 
 #### assign_speakers(segments, `*`, audio=None, sample_rate=None)
 
-Yield segments labelled: mic -> me, others -> most-overlapping diarized speaker.
+Yield segments labelled: mic -> me, others -> most-overlapping (else nearest) speaker.
 
 * **Return type:**
   [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`TranscriptSegment`](_autosummary/hearing.types.html.md#hearing.types.TranscriptSegment)]
@@ -2157,7 +2158,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 19:00 UTC** from commit 8fd1e9d on branch main, for **hearing 0.0.23** (from pyproject.toml).
+This documentation was built on **2026-12-22 19:28 UTC** from commit 6120e5e on branch main, for **hearing 0.0.24** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2166,7 +2167,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a |
+| Commit              | 6120e5ee84699d1ea055e89da5abe213f0fca862 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2177,9 +2178,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/hearing                                                            |
-| Run          | 51142852920                                                                   |
+| Run          | 51148935471                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a (in the history of the built commit) |
+| Event commit | 6120e5ee84699d1ea055e89da5abe213f0fca862 (in the history of the built commit) |
 
 ## Tools
 
@@ -2204,13 +2205,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.23, the same as the documented version.
+Latest release: 0.0.24, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout 8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a
+git checkout 6120e5ee84699d1ea055e89da5abe213f0fca862
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

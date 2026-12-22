@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T19:00:56Z",
+  "built_at": "2026-12-22T19:28:44Z",
   "package": {
     "name": "hearing",
-    "version": "0.0.23",
+    "version": "0.0.24",
     "display_name": "hearing",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a",
-    "short_commit": "8fd1e9d",
+    "commit": "6120e5ee84699d1ea055e89da5abe213f0fca862",
+    "short_commit": "6120e5e",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/hearing",
-    "commit_url": "https://github.com/thorwhalen/hearing/commit/8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a",
+    "commit_url": "https://github.com/thorwhalen/hearing/commit/6120e5ee84699d1ea055e89da5abe213f0fca862",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/hearing",
-    "sha": "8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a",
+    "sha": "6120e5ee84699d1ea055e89da5abe213f0fca862",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51142852920",
-    "run_url": "https://github.com/thorwhalen/hearing/actions/runs/51142852920",
+    "run_id": "51148935471",
+    "run_url": "https://github.com/thorwhalen/hearing/actions/runs/51148935471",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.23",
+    "latest": "0.0.24",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/hearing && cd hearing\ngit checkout 8fd1e9d9f309bed6f778d8c6890c93b4c7a2343a\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/hearing && cd hearing\ngit checkout 6120e5ee84699d1ea055e89da5abe213f0fca862\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

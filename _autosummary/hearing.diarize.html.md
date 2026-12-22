@@ -46,14 +46,14 @@ Yield segments with `.speaker` set from their `.channel`.
 * **Return type:**
   [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`TranscriptSegment`](hearing.types.html.md#hearing.types.TranscriptSegment)]
 
-### *class* hearing.diarize.PyannoteDiarizer(model='pyannote/speaker-diarization-3.1', hf_token=None, speaker_prefix='spk_', me_label='me', pipeline=None, diarizer=None, identify=None)
+### *class* hearing.diarize.PyannoteDiarizer(model='pyannote/speaker-diarization-3.1', hf_token=None, speaker_prefix='spk_', me_label='me', pipeline=None, diarizer=None, identify=None, nearest_s=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Acoustic diarization via `pyannote.audio` (the upgrade path).
 
 Runs the pretrained pipeline over the audio, then assigns each segment the
-speaker whose diarized turn overlaps it most. It runs on the *system* channel
+speaker whose diarized turn overlaps it most (or the nearest close one). It runs on the *system* channel
 only: `MIC` segments are labelled `me_label` for free (the channel trick),
 and the model is not run at all when there is nothing left to diarize. Pass
 the system-channel audio as `audio` (`transcribe` does).
@@ -64,7 +64,8 @@ installed into hearing’s own environment): `pip install hearing[diarize]`
 (scribed’s `diarize` extra, which needs `uv`), a Hugging Face token in
 `HF_TOKEN` and the pyannote model licenses accepted. `model` is a pyannote
 pipeline scribed knows (3.1, or community-1 with pyannote 4). Each segment takes the
-turn overlapping it most.
+turn overlapping it most, else the nearest one within `nearest_s` seconds
+(`scribed.diarize.turn_for`), else it stays unlabelled.
 
 Two seams: `diarizer` is scribed’s `(wav_path, **options) -> turns` (default
 `scribed.diarize.pyannote_diarizer(model=model)`), and `pipeline` is the
@@ -86,7 +87,7 @@ voxy’s. Names then go wherever the transcript does (a cloud agent included). A
 
 #### assign_speakers(segments, `*`, audio=None, sample_rate=None)
 
-Yield segments labelled: mic -> me, others -> most-overlapping diarized speaker.
+Yield segments labelled: mic -> me, others -> most-overlapping (else nearest) speaker.
 
 * **Return type:**
   [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`TranscriptSegment`](hearing.types.html.md#hearing.types.TranscriptSegment)]
