@@ -151,6 +151,14 @@ async def live_transcribe(
     agent_tasks: list[asyncio.Task] = []
     sample_rate = int(getattr(source, "sample_rate", 16_000))
 
+    diarizer_lock = asyncio.Lock()  # one call at a time: it may keep state
+
+    def _diarize_one(seg: TranscriptSegment) -> TranscriptSegment:
+        # Unpacked, not next(): a StopIteration cannot cross back from the thread
+        # (before Python 3.12.x the await never completes).
+        (labelled,) = diarizer.assign_speakers([seg], sample_rate=sample_rate)
+        return labelled
+
     async def _channel_frames(q: asyncio.Queue):
         while True:
             blk = await q.get()
@@ -175,12 +183,8 @@ async def live_transcribe(
                 continue
             seg = seg.with_channel(channel)
             if diarizer is not None:  # injected code: off the event loop
-                seg = await asyncio.to_thread(
-                    lambda s: next(
-                        iter(diarizer.assign_speakers([s], sample_rate=sample_rate))
-                    ),
-                    seg,
-                )
+                async with diarizer_lock:
+                    seg = await asyncio.to_thread(_diarize_one, seg)
             elif channel is not Channel.MIXED:
                 seg = next(iter(default_diar.assign_speakers([seg])))
             if agent is not None:

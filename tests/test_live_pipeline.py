@@ -118,23 +118,58 @@ def test_live_insights_reach_the_sink_sync_or_async(two_turn_stereo):
     assert all(i.startswith("insight for utt@") for i, _ in got)
 
 
-def test_a_failing_diarizer_is_raised_and_never_hangs(two_turn_stereo):
-    class Boom:
-        def assign_speakers(self, segments, **_):
-            raise RuntimeError("no audio")
+class _Raises:
+    def assign_speakers(self, segments, **_):
+        raise RuntimeError("diarizer broke")
 
-    class OneThenMore:
-        async def stream_transcribe(self, frames, *, sample_rate):
-            async for _ in frames:
-                yield TranscriptSegment("x", TimeSpan(0, 10), meta={"final": True})
 
+class _ReturnsNothing:
+    def assign_speakers(self, segments, **_):
+        return []
+
+
+class _SegmentPerBlock:
+    async def stream_transcribe(self, frames, *, sample_rate):
+        async for _ in frames:
+            yield TranscriptSegment("x", TimeSpan(0, 10), meta={"final": True})
+
+
+class _BrokenEngine:
+    async def stream_transcribe(self, frames, *, sample_rate):
+        raise RuntimeError("engine broke")
+        yield
+
+
+class _BrokenSource:
+    sample_rate = 16_000
+
+    async def astream(self):
+        raise RuntimeError("source broke")
+        yield
+
+
+@pytest.mark.parametrize(
+    "broken, error",
+    [
+        ({"diarizer": _Raises()}, "diarizer broke"),
+        ({"diarizer": _ReturnsNothing()}, "not enough values"),
+        ({"engine": _BrokenEngine()}, "engine broke"),
+        ({"source": _BrokenSource()}, "source broke"),
+    ],
+    ids=["diarizer", "empty-diarizer", "engine", "source"],
+)
+def test_a_failure_is_raised_and_never_hangs(two_turn_stereo, broken, error):
     async def run():
-        source = StreamingFileCapture(two_turn_stereo, block_ms=20)
         stream = live_transcribe(
-            source=source, engine=OneThenMore(), diarizer=Boom(), audio_queue_max=2
+            **{
+                "source": StreamingFileCapture(two_turn_stereo, block_ms=20),
+                "engine": _SegmentPerBlock(),
+                "audio_queue_max": 2,
+                **broken,
+            }
         )
         async for _ in stream:
             pass
 
-    with pytest.raises(RuntimeError, match="no audio"):
+    with pytest.raises((RuntimeError, ValueError), match=error):
         asyncio.run(asyncio.wait_for(run(), timeout=10))
