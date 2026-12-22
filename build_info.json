@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T06:02:03Z",
+  "built_at": "2026-12-22T18:49:06Z",
   "package": {
     "name": "hearing",
-    "version": "0.0.21",
+    "version": "0.0.22",
     "display_name": "hearing",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "81c6f4c805857cf35670eefa49d0de987c9f06ee",
-    "short_commit": "81c6f4c",
+    "commit": "44a071df9df04d97e06a388766e77db8c24da680",
+    "short_commit": "44a071d",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/hearing",
-    "commit_url": "https://github.com/thorwhalen/hearing/commit/81c6f4c805857cf35670eefa49d0de987c9f06ee",
+    "commit_url": "https://github.com/thorwhalen/hearing/commit/44a071df9df04d97e06a388766e77db8c24da680",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/hearing",
-    "sha": "81c6f4c805857cf35670eefa49d0de987c9f06ee",
+    "sha": "44a071df9df04d97e06a388766e77db8c24da680",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50986048959",
-    "run_url": "https://github.com/thorwhalen/hearing/actions/runs/50986048959",
+    "run_id": "51140337270",
+    "run_url": "https://github.com/thorwhalen/hearing/actions/runs/51140337270",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -61,15 +61,13 @@
   "pypi": {
     "checked": true,
     "latest": "0.0.22",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/hearing && cd hearing\ngit checkout 81c6f4c805857cf35670eefa49d0de987c9f06ee\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/hearing && cd hearing\ngit checkout 44a071df9df04d97e06a388766e77db8c24da680\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.21) is behind the latest release on PyPI (0.0.22): `pip install hearing` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

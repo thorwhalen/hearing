@@ -78,7 +78,7 @@ either seam, with no model and no token.
 `(wav_path, turns) -> {cluster: {"label", ...}}`, or a `"module:factory"`
 reference such as `"voxy.voiceprints:identifier"`. A matched cluster’s segments
 carry the person’s name, the others stay `spk_*` (as does a name equal to
-`me_label`, “them” or a `spk_` label). Needs `pip install 'voxy[who]'` for
+“me”, `me_label`, “them” or a `spk_` label). Needs `pip install 'voxy[who]'` for
 voxy’s. Names then go wherever the transcript does (a cloud agent included). An
 `identify` that raises fails the call. It cannot be combined with `pipeline`.
 

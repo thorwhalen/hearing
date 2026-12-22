@@ -1,4 +1,4 @@
-> built 2026-12-22 06:02 UTC from 81c6f4c (main) · hearing 0.0.21. Details: build_info.json
+> built 2026-12-22 18:49 UTC from 44a071d (main) · hearing 0.0.22. Details: build_info.json
 
 # index.html.md
 
@@ -1217,7 +1217,7 @@ either seam, with no model and no token.
 `(wav_path, turns) -> {cluster: {"label", ...}}`, or a `"module:factory"`
 reference such as `"voxy.voiceprints:identifier"`. A matched cluster’s segments
 carry the person’s name, the others stay `spk_*` (as does a name equal to
-`me_label`, “them” or a `spk_` label). Needs `pip install 'voxy[who]'` for
+“me”, `me_label`, “them” or a `spk_` label). Needs `pip install 'voxy[who]'` for
 voxy’s. Names then go wherever the transcript does (a cloud agent included). An
 `identify` that raises fails the call. It cannot be combined with `pipeline`.
 
@@ -2155,18 +2155,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 06:02 UTC** from commit 81c6f4c on branch main, for **hearing 0.0.21** (from pyproject.toml).
+This documentation was built on **2026-12-22 18:49 UTC** from commit 44a071d on branch main, for **hearing 0.0.22** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.21) is behind the latest release on PyPI (0.0.22): `pip install hearing` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 81c6f4c805857cf35670eefa49d0de987c9f06ee |
+| Commit              | 44a071df9df04d97e06a388766e77db8c24da680 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2177,9 +2175,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/hearing                                                            |
-| Run          | 50986048959                                                                   |
+| Run          | 51140337270                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 81c6f4c805857cf35670eefa49d0de987c9f06ee (in the history of the built commit) |
+| Event commit | 44a071df9df04d97e06a388766e77db8c24da680 (in the history of the built commit) |
 
 ## Tools
 
@@ -2204,13 +2202,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.22, newer than the documented version (0.0.21).
+Latest release: 0.0.22, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout 81c6f4c805857cf35670eefa49d0de987c9f06ee
+git checkout 44a071df9df04d97e06a388766e77db8c24da680
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -358,7 +358,7 @@
 <span class="sd">    ``(wav_path, turns) -&gt; {cluster: {"label", ...}}``, or a ``"module:factory"``</span>
 <span class="sd">    reference such as ``"voxy.voiceprints:identifier"``. A matched cluster's segments</span>
 <span class="sd">    carry the person's name, the others stay ``spk_*`` (as does a name equal to</span>
-<span class="sd">    ``me_label``, "them" or a ``spk_`` label). Needs ``pip install 'voxy[who]'`` for</span>
+<span class="sd">    "me", ``me_label``, "them" or a ``spk_`` label). Needs ``pip install 'voxy[who]'`` for</span>
 <span class="sd">    voxy's. Names then go wherever the transcript does (a cloud agent included). An</span>
 <span class="sd">    ``identify`` that raises fails the call. It cannot be combined with ``pipeline``.</span>
 <span class="sd">    """</span>
@@ -416,23 +416,26 @@
             <span class="k">with</span> <span class="n">mono_16k_wav</span><span class="p">(</span><span class="n">audio</span><span class="p">,</span> <span class="n">sample_rate</span><span class="o">=</span><span class="n">sample_rate</span><span class="p">)</span> <span class="k">as</span> <span class="n">wav</span><span class="p">:</span>
                 <span class="n">turns</span> <span class="o">=</span> <span class="n">turns_of</span><span class="p">(</span><span class="n">wav</span><span class="p">)</span>
                 <span class="n">names</span> <span class="o">=</span> <span class="n">identify</span><span class="p">(</span><span class="n">wav</span><span class="p">,</span> <span class="n">turns</span><span class="p">)</span> <span class="k">if</span> <span class="n">turns</span> <span class="k">else</span> <span class="p">{}</span>
+        <span class="n">clusters</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span><span class="o">.</span><span class="n">cluster</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">turns</span><span class="p">}</span>
         <span class="k">return</span> <span class="p">[</span>
             <span class="p">(</span>
                 <span class="nb">round</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">start</span> <span class="o">*</span> <span class="mi">1000</span><span class="p">),</span>
                 <span class="nb">round</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">end</span> <span class="o">*</span> <span class="mi">1000</span><span class="p">),</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_speaker</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">cluster</span><span class="p">,</span> <span class="n">names</span><span class="p">),</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_speaker</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">cluster</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">clusters</span><span class="o">=</span><span class="n">clusters</span><span class="p">),</span>
             <span class="p">)</span>
             <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">turns</span>
         <span class="p">]</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_speaker</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cluster</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">names</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_speaker</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cluster</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">names</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">clusters</span><span class="p">:</span> <span class="nb">set</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The enrolled name, else ``spk_*``; a name that would read as another speaker is not used."""</span>
         <span class="n">name</span> <span class="o">=</span> <span class="p">(</span><span class="n">names</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cluster</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"label"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="ow">not</span> <span class="n">name</span>
-            <span class="ow">or</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">me_label</span><span class="p">,</span> <span class="n">THEM</span><span class="p">)</span>
-            <span class="ow">or</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">speaker_prefix</span><span class="p">)</span>
-        <span class="p">):</span>
+        <span class="c1"># With no prefix, the labels that stand for unnamed speakers are the clusters.</span>
+        <span class="n">reads_as_cluster</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span>
+            <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">speaker_prefix</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">speaker_prefix</span>
+            <span class="k">else</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">clusters</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span> <span class="ow">or</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ME</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">me_label</span><span class="p">,</span> <span class="n">THEM</span><span class="p">)</span> <span class="ow">or</span> <span class="n">reads_as_cluster</span><span class="p">:</span>
             <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">speaker_prefix</span><span class="si">}{</span><span class="n">cluster</span><span class="si">}</span><span class="s2">"</span>
         <span class="k">return</span> <span class="n">name</span>
 
@@ -541,7 +544,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=d500cd98"></script>
+</div><script src="../../_static/documentation_options.js?v=f5b15773"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
