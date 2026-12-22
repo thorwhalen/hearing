@@ -377,3 +377,20 @@ def test_a_segment_just_outside_every_turn_takes_the_nearest_one(nearest_s, gap_
         )
     )
     assert [s.speaker for s in out] == [gap_label, None]
+
+
+def test_a_turn_exactly_at_the_limit_is_taken():
+    import numpy as np
+    from scribed.diarize import as_turns
+
+    from hearing.diarize import PyannoteDiarizer
+    from hearing.types import Channel
+
+    # end = 1994 ms: in float seconds the 1000 ms gap came out above 1.0
+    diarizer = PyannoteDiarizer(diarizer=lambda *_, **__: as_turns([(2.994, 4.0, "A")]))
+    (out,) = diarizer.assign_speakers(
+        [_seg("x", 1500, 1994, Channel.SYSTEM)],
+        audio=np.zeros(16000, dtype=np.float32),
+        sample_rate=16000,
+    )
+    assert out.speaker == "spk_A"

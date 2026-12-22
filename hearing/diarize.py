@@ -139,7 +139,7 @@ class PyannoteDiarizer:
             )
         except ImportError as e:  # pragma: no cover - guidance path
             raise ImportError(
-                "PyannoteDiarizer needs scribed's diarization (scribed>=0.0.26). "
+                "PyannoteDiarizer needs scribed's diarization (scribed>=0.0.29). "
                 "Install with:\n    pip install 'hearing[diarize]'\n"
                 "and accept the model license at hf.co, setting HF_TOKEN.\n"
                 "Tip: the ChannelTrickDiarizer needs none of this and already "
@@ -189,7 +189,7 @@ class PyannoteDiarizer:
         audio: Optional[np.ndarray] = None,
         sample_rate: Optional[int] = None,
     ) -> Iterable[TranscriptSegment]:
-        """Yield segments labelled: mic -> me, others -> most-overlapping diarized speaker."""
+        """Yield segments labelled: mic -> me, others -> most-overlapping (else nearest) speaker."""
         segments = [
             s.with_speaker(self.me_label)
             if s.speaker is None and s.channel is Channel.MIC
@@ -204,19 +204,23 @@ class PyannoteDiarizer:
             )
             return
 
-        from scribed.diarize import Turn, turn_for
+        try:
+            from scribed.diarize import DFLT_NEAREST_TURN_S, Turn, turn_for
+        except ImportError as e:  # pragma: no cover - guidance path
+            raise ImportError(
+                "PyannoteDiarizer needs scribed>=0.0.29:\n    pip install -U scribed"
+            ) from e
 
-        turns = [
-            Turn(start / 1000, end / 1000, label)
-            for start, end, label in self._turns(audio, sample_rate)
-        ]
-        near = {} if self.nearest_s is None else {"nearest_s": self.nearest_s}
+        # Milliseconds throughout (turn_for only compares numbers): integers keep ties
+        # and the exact limit exact, which float seconds do not.
+        nearest_s = DFLT_NEAREST_TURN_S if self.nearest_s is None else self.nearest_s
+        turns = [Turn(*turn) for turn in self._turns(audio, sample_rate)]
         for seg in segments:
             if seg.speaker is not None:
                 yield seg
                 continue
             turn = turn_for(
-                seg.span.start_ms / 1000, seg.span.end_ms / 1000, turns, **near
+                seg.span.start_ms, seg.span.end_ms, turns, nearest_s=nearest_s * 1000
             )
             yield seg.with_speaker(turn.cluster) if turn else seg
 
