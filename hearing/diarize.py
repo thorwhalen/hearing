@@ -91,8 +91,9 @@ class PyannoteDiarizer:
     annotation`` (an object with ``itertracks(yield_label=True)``), which takes over
     when given (the way to run pyannote in hearing's own environment). ``hf_token``,
     when set, else ``HUGGINGFACE_TOKEN`` (hearing's old name), takes the place of
-    ``HF_TOKEN`` for the diarization call. Tests use either seam, with no model and
-    no token.
+    ``HF_TOKEN`` for the diarization call; scribed reads it when it starts the worker
+    for a model, and later calls reuse that worker. Calls with a token run one at a
+    time in a process. Tests use either seam, with no model and no token.
 
     ``identify`` names the voices it recognises (off by default): scribed's
     ``(wav_path, turns) -> {cluster: {"label", ...}}``, or a ``"module:factory"``
@@ -210,9 +211,11 @@ class PyannoteDiarizer:
             yield seg.with_speaker(label) if label else seg
 
 
-# One swap of the process-wide HF_TOKEN at a time: overlapping swaps would restore
-# each other's value and leave a token behind.
-_HF_ENV_LOCK = threading.Lock()
+# One thread at a time swaps the process-wide HF_TOKEN: overlapping swaps would restore
+# each other's value and leave a token behind. Re-entrant, so that a diarizer may use
+# another one; one that waits for *another thread* that swaps would still deadlock.
+# Calls without a token do not take it, and can see another call's token meanwhile.
+_HF_ENV_LOCK = threading.RLock()
 
 
 @contextmanager

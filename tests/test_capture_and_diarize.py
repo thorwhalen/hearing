@@ -224,17 +224,39 @@ def test_overlapping_token_swaps_leave_the_environment_as_it_was(monkeypatch):
         first_out.set()
 
     def second():
-        first_in.wait()
+        first_in.wait(5)
         with _hf_token_env("two"):
             second_in.set()
-            first_out.wait()
+            first_out.wait(5)
 
-    threads = [threading.Thread(target=f) for f in (first, second)]
+    threads = [threading.Thread(target=f, daemon=True) for f in (first, second)]
     for t in threads:
         t.start()
     for t in threads:
         t.join(timeout=5)
+    assert not any(t.is_alive() for t in threads)
     assert "HF_TOKEN" not in os.environ
+
+
+def test_token_swaps_nest_in_one_thread(monkeypatch):
+    import os
+    import threading
+
+    from hearing.diarize import _hf_token_env
+
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    seen = []
+
+    def nested():
+        with _hf_token_env("outer"):
+            with _hf_token_env("inner"):
+                seen.append(os.environ["HF_TOKEN"])
+            seen.append(os.environ["HF_TOKEN"])
+
+    thread = threading.Thread(target=nested, daemon=True)  # a deadlock fails, not hangs
+    thread.start()
+    thread.join(timeout=5)
+    assert seen == ["inner", "outer"] and "HF_TOKEN" not in os.environ
 
 
 def test_identify_with_an_injected_pipeline_is_refused():
