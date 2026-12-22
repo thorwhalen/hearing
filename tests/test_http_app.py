@@ -150,3 +150,27 @@ def test_shutdown_without_scribed_imports_nothing(monkeypatch):
     with TestClient(create_app(engine=FakeSTT())):
         pass
     assert "scribed.diarize" not in sys.modules
+
+
+class FakeDiarizer:
+    def assign_speakers(self, segments, *, audio=None, sample_rate=None):
+        return [s.with_speaker("Ada") for s in segments]
+
+
+def test_both_transcribe_endpoints_use_the_injected_diarizer():
+    client = TestClient(create_app(engine=FakeStreamingSTT(), diarizer=FakeDiarizer()))
+    files = {"file": ("meeting.wav", _stereo_wav_bytes(), "audio/wav")}
+    body = client.post("/api/transcribe", files=files).json()
+    lines = client.post("/api/transcribe/stream", files=files).text.splitlines()
+    streamed = [r["segment"] for r in map(json.loads, lines) if r["type"] == "segment"]
+    for segments in (body["segments"], streamed):
+        assert segments and {s["speaker"] for s in segments} == {"Ada"}
+
+
+def test_shutdown_stops_the_speaker_embedder_too(monkeypatch):
+    closed = []
+    fake = types.SimpleNamespace(close_speaker=lambda: closed.append(True))
+    monkeypatch.setitem(sys.modules, "voxy.speakers", fake)
+    with TestClient(create_app(engine=FakeSTT())):
+        pass
+    assert closed == [True]
