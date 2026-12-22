@@ -1,4 +1,4 @@
-> built 2026-12-20 22:19 UTC from 4845f37 (main) · hearing 0.0.19. Details: build_info.json
+> built 2026-12-22 01:19 UTC from 68d3b59 (main) · hearing 0.0.20. Details: build_info.json
 
 # index.html.md
 
@@ -131,7 +131,7 @@ from hearing.stt import OpenAISTT  # or DeepgramSTT, MLXSTT, WhisperXSTT
 transcribe(
     "meeting.wav",
     engine=OpenAISTT(),  # cloud STT — one line vs FasterWhisperSTT()
-    diarizer=PyannoteDiarizer(),  # upgrade from the channel trick
+    diarizer=PyannoteDiarizer(),  # upgrade from the channel trick; identify="voxy.voiceprints:identifier" names enrolled voices (needs voxy[who]; names then reach the agent)
     agent=ClaudeAgent(context="prior meeting takeaways..."),  # or ExtractiveAgent()
 )
 ```
@@ -1185,7 +1185,7 @@ Yield segments with `.speaker` set from their `.channel`.
 * **Return type:**
   [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`TranscriptSegment`](_autosummary/hearing.types.html.md#hearing.types.TranscriptSegment)]
 
-### *class* hearing.diarize.PyannoteDiarizer(model='pyannote/speaker-diarization-3.1', hf_token=None, speaker_prefix='spk_', me_label='me', pipeline=None, diarizer=None)
+### *class* hearing.diarize.PyannoteDiarizer(model='pyannote/speaker-diarization-3.1', hf_token=None, speaker_prefix='spk_', me_label='me', pipeline=None, diarizer=None, identify=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1212,6 +1212,14 @@ annotation` (an object with `itertracks(yield_label=True)`), which takes over
 when given (the way to run pyannote in hearing’s own environment). `hf_token`,
 when set and `HF_TOKEN` is not, is exported for scribed’s worker. Tests use
 either seam, with no model and no token.
+
+`identify` names the voices it recognises (off by default): scribed’s
+`(wav_path, turns) -> {cluster: {"label", ...}}`, or a `"module:factory"`
+reference such as `"voxy.voiceprints:identifier"`. A matched cluster’s segments
+carry the person’s name, the others stay `spk_*` (as does a name equal to
+`me_label`, “them” or a `spk_` label). Needs `pip install 'voxy[who]'` for
+voxy’s. Names then go wherever the transcript does (a cloud agent included). An
+`identify` that raises fails the call. It cannot be combined with `pipeline`.
 
 #### assign_speakers(segments, `*`, audio=None, sample_rate=None)
 
@@ -2147,18 +2155,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-20 22:19 UTC** from commit 4845f37 on branch main, for **hearing 0.0.19** (from pyproject.toml).
+This documentation was built on **2026-12-22 01:19 UTC** from commit 68d3b59 on branch main, for **hearing 0.0.20** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.19) is behind the latest release on PyPI (0.0.20): `pip install hearing` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 4845f3764df5d5fd9ba6f91b45a78132bef0ada4 |
+| Commit              | 68d3b5990318ba521d9749b2474157bed9c46e8b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2169,9 +2175,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/hearing                                                            |
-| Run          | 50687544859                                                                   |
+| Run          | 50943280262                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 4845f3764df5d5fd9ba6f91b45a78132bef0ada4 (in the history of the built commit) |
+| Event commit | 68d3b5990318ba521d9749b2474157bed9c46e8b (in the history of the built commit) |
 
 ## Tools
 
@@ -2196,13 +2202,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.20, newer than the documented version (0.0.19).
+Latest release: 0.0.20, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout 4845f3764df5d5fd9ba6f91b45a78132bef0ada4
+git checkout 68d3b5990318ba521d9749b2474157bed9c46e8b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -46,7 +46,7 @@ Yield segments with `.speaker` set from their `.channel`.
 * **Return type:**
   [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`TranscriptSegment`](hearing.types.html.md#hearing.types.TranscriptSegment)]
 
-### *class* hearing.diarize.PyannoteDiarizer(model='pyannote/speaker-diarization-3.1', hf_token=None, speaker_prefix='spk_', me_label='me', pipeline=None, diarizer=None)
+### *class* hearing.diarize.PyannoteDiarizer(model='pyannote/speaker-diarization-3.1', hf_token=None, speaker_prefix='spk_', me_label='me', pipeline=None, diarizer=None, identify=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -73,6 +73,14 @@ annotation` (an object with `itertracks(yield_label=True)`), which takes over
 when given (the way to run pyannote in hearing’s own environment). `hf_token`,
 when set and `HF_TOKEN` is not, is exported for scribed’s worker. Tests use
 either seam, with no model and no token.
+
+`identify` names the voices it recognises (off by default): scribed’s
+`(wav_path, turns) -> {cluster: {"label", ...}}`, or a `"module:factory"`
+reference such as `"voxy.voiceprints:identifier"`. A matched cluster’s segments
+carry the person’s name, the others stay `spk_*` (as does a name equal to
+`me_label`, “them” or a `spk_` label). Needs `pip install 'voxy[who]'` for
+voxy’s. Names then go wherever the transcript does (a cloud agent included). An
+`identify` that raises fails the call. It cannot be combined with `pipeline`.
 
 #### assign_speakers(segments, `*`, audio=None, sample_rate=None)
 
