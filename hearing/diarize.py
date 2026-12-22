@@ -22,8 +22,9 @@ vs WhisperX vs SpeechBrain, DER numbers, enrollment).
 from __future__ import annotations
 
 import os
+import threading
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Optional
 
 import numpy as np
@@ -89,8 +90,9 @@ class PyannoteDiarizer:
     in-process pyannote form, any callable ``({"waveform", "sample_rate"}) ->
     annotation`` (an object with ``itertracks(yield_label=True)``), which takes over
     when given (the way to run pyannote in hearing's own environment). ``hf_token``,
-    when set and ``HF_TOKEN`` is not, is exported for scribed's worker. Tests use
-    either seam, with no model and no token.
+    when set, else ``HUGGINGFACE_TOKEN`` (hearing's old name), takes the place of
+    ``HF_TOKEN`` for the diarization call. Tests use either seam, with no model and
+    no token.
 
     ``identify`` names the voices it recognises (off by default): scribed's
     ``(wav_path, turns) -> {cluster: {"label", ...}}``, or a ``"module:factory"``
@@ -102,7 +104,7 @@ class PyannoteDiarizer:
     """
 
     model: str = "pyannote/speaker-diarization-3.1"
-    hf_token: Optional[str] = None
+    hf_token: Optional[str] = field(default=None, repr=False)  # a secret
     speaker_prefix: str = "spk_"
     me_label: SpeakerLabel = ME
     pipeline: Optional[Callable[[dict], Any]] = None
@@ -208,6 +210,11 @@ class PyannoteDiarizer:
             yield seg.with_speaker(label) if label else seg
 
 
+# One swap of the process-wide HF_TOKEN at a time: overlapping swaps would restore
+# each other's value and leave a token behind.
+_HF_ENV_LOCK = threading.Lock()
+
+
 @contextmanager
 def _hf_token_env(token: Optional[str]):
     """For the block, ``HF_TOKEN`` is ``token`` (else ``HUGGINGFACE_TOKEN``, hearing's old name), then as it was."""
@@ -215,15 +222,16 @@ def _hf_token_env(token: Optional[str]):
     if not token:
         yield
         return
-    before = os.environ.get("HF_TOKEN")
-    os.environ["HF_TOKEN"] = token
-    try:
-        yield
-    finally:
-        if before is None:
-            os.environ.pop("HF_TOKEN", None)
-        else:
-            os.environ["HF_TOKEN"] = before
+    with _HF_ENV_LOCK:
+        before = os.environ.get("HF_TOKEN")
+        os.environ["HF_TOKEN"] = token
+        try:
+            yield
+        finally:
+            if before is None:
+                os.environ.pop("HF_TOKEN", None)
+            else:
+                os.environ["HF_TOKEN"] = before
 
 
 def _as_torch(audio: np.ndarray):

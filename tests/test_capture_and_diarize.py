@@ -201,6 +201,65 @@ def test_the_hf_token_is_scoped_to_the_call_and_the_old_env_name_still_works(mon
     assert os.environ["HF_TOKEN"] == "mine"
 
 
+def test_the_hf_token_is_not_in_the_repr():
+    from hearing.diarize import PyannoteDiarizer
+
+    assert "hf_secret" not in repr(PyannoteDiarizer(hf_token="hf_secret"))
+
+
+def test_overlapping_token_swaps_leave_the_environment_as_it_was(monkeypatch):
+    import os
+    import threading
+
+    from hearing.diarize import _hf_token_env
+
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.delenv("HUGGINGFACE_TOKEN", raising=False)
+    first_in, second_in, first_out = (threading.Event() for _ in range(3))
+
+    def first():
+        with _hf_token_env("one"):
+            first_in.set()
+            second_in.wait(0.2)  # times out: the second is held back
+        first_out.set()
+
+    def second():
+        first_in.wait()
+        with _hf_token_env("two"):
+            second_in.set()
+            first_out.wait()
+
+    threads = [threading.Thread(target=f) for f in (first, second)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=5)
+    assert "HF_TOKEN" not in os.environ
+
+
+def test_identify_with_an_injected_pipeline_is_refused():
+    import numpy as np
+
+    from hearing.diarize import PyannoteDiarizer
+    from hearing.types import Channel
+
+    diarizer = PyannoteDiarizer(pipeline=lambda _: None, identify=lambda *_: {})
+    with pytest.raises(ValueError, match="identify"):
+        list(
+            diarizer.assign_speakers(
+                [_seg("x", 0, 500, Channel.SYSTEM)],
+                audio=np.zeros(8000, dtype=np.float32),
+                sample_rate=8000,
+            )
+        )
+
+
+def test_the_shutdown_hook_names_a_function_scribed_has():
+    from scribed.diarize import close_diarizers
+
+    assert callable(close_diarizers)
+
+
 def test_the_scribed_path_hands_over_a_16k_mono_wav_and_a_missed_turn_stays_unlabelled():
     import numpy as np
     import soundfile as sf
@@ -233,6 +292,8 @@ def test_the_scribed_path_hands_over_a_16k_mono_wav_and_a_missed_turn_stays_unla
         ("host", "spk_S0", {"me_label": "host"}),
         ("Ada", "Ada", {"speaker_prefix": ""}),
         ("S1", "S0", {"speaker_prefix": ""}),
+        ("them", "spk_S0", {}),
+        ("spk_S1", "spk_S0", {}),
     ],
 )
 def test_identify_names_matched_voices_and_leaves_the_rest(

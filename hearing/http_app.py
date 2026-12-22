@@ -123,7 +123,11 @@ def _form_flag(value: Optional[str], *, default: bool) -> bool:
 
 @asynccontextmanager
 async def _lifespan(app):
-    """On shutdown, stop the diarization workers this process started (they hold a model)."""
+    """On shutdown, stop the diarization workers this process started (they hold a model).
+
+    The endpoints pass no diarizer, so these come from a host process or an injected
+    engine that used scribed's diarization itself.
+    """
     try:
         yield
     finally:
