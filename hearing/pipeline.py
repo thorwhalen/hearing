@@ -152,7 +152,6 @@ async def live_transcribe(
 
     See the ``hearing-live-pipeline`` skill.
     """
-    _check_diarizer(diarizer)
     engine = engine or _default_engine()
     seg_q: asyncio.Queue = asyncio.Queue(maxsize=segment_queue_max)
     chan_queues: dict[Channel, asyncio.Queue] = {}

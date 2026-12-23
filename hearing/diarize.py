@@ -116,10 +116,7 @@ class PyannoteDiarizer:
 
     def check_config(self) -> None:
         """Raise on options that cannot work (``transcribe`` asks before it starts)."""
-        if self.identify is None:
-            return
-        if self.pipeline is not None:
-            raise ValueError("identify needs scribed's runner, not pipeline=")
+        self._check_no_pipeline_with_identify()
         if isinstance(self.identify, str):
             try:
                 from scribed.diarize import resolve_identify
@@ -127,9 +124,13 @@ class PyannoteDiarizer:
                 return
             resolve_identify(self.identify)
 
+    def _check_no_pipeline_with_identify(self) -> None:
+        if self.pipeline is not None and self.identify is not None:
+            raise ValueError("identify needs scribed's runner, not pipeline=")
+
     def _turns(self, audio: np.ndarray, sample_rate: int) -> list[tuple[int, int, str]]:
         """``(start_ms, end_ms, label)`` turns of ``audio``, from the pipeline in use."""
-        self.check_config()
+        self._check_no_pipeline_with_identify()
         if self.pipeline is not None:
             diarization = self.pipeline(
                 {"waveform": _as_torch(audio), "sample_rate": sample_rate}
@@ -185,17 +186,17 @@ class PyannoteDiarizer:
         """The enrolled name, else ``spk_*``; a name that would read as another speaker is not used."""
         name = (names.get(cluster) or {}).get("label")
         own = f"{self.speaker_prefix}{cluster}"
-        if not name:
+        if not name or not name.strip():
             return own
         key = name.strip().casefold()
         reserved = {ME, self.me_label, THEM, *(c.value for c in Channel)}
         # A prefix ending in "_" (the default "spk_") is reserved whole; any other
         # one only as the labels of this recording's clusters, so "S" leaves "Sam".
         prefix = self.speaker_prefix.casefold()
-        reads_as_cluster = key in {f"{prefix}{c.casefold()}" for c in clusters} or (
+        reads_as_cluster = key in {f"{prefix}{str(c).casefold()}" for c in clusters} or (
             prefix.endswith("_") and key.startswith(prefix)
         )
-        if reads_as_cluster or key in {r.casefold() for r in reserved}:
+        if reads_as_cluster or key in {r.strip().casefold() for r in reserved if r}:
             return own
         return name
 
