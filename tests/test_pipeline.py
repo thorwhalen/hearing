@@ -166,6 +166,7 @@ def test_one_named_side_leaves_the_rest_to_the_other():
     assert sides(four) == (1.5, 3.5)
     assert sides(four, system_channels=(1, 2, 3)) == (1.0, 3.0)
     assert sides(four, mic_channels=(2, 3)) == (3.5, 1.5)
+    assert sides(four, system_channels=np.array([0, 1])) == (3.5, 1.5)
     assert sides(four[:, :2], mic_channels=(1,)) == (2.0, 1.0)
 
 
@@ -174,7 +175,10 @@ def test_a_named_channel_the_file_does_not_have_is_refused(aggregate_file, stere
 
     with pytest.raises(ValueError, match=r"No channel \[4\] in a file of 4 channels"):
         transcribe(
-            aggregate_file, engine=FakeSTT(), mic_channels=(1, 2), system_channels=(4,)
+            aggregate_file,
+            engine=FakeSTT(),
+            mic_channels=np.array([1, 2]),
+            system_channels=(4,),
         )
     with pytest.raises(ValueError, match="counted from 0"):
         StreamingFileCapture(stereo_file, mic_channels=(1,), system_channels=(2,))
@@ -198,6 +202,8 @@ def test_live_names_channels(aggregate_file, monkeypatch):
     cli.live(aggregate_file, channels="3:0")
     cli.live(channels="0:1,2")
     cli.live()
+    with pytest.raises(SystemExit, match="tap-app"):
+        cli.live(tap_app="all", channels="1:0")
     from_file, three, four = sources
     assert from_file.channels()[Channel.MIC].max() == pytest.approx(0.1, abs=1e-3)
     assert (three.mic_channels, three.system_channels) == ((0,), (1, 2))

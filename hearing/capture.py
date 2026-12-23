@@ -65,7 +65,7 @@ def _the_other_side(
 def _check_channels(data: np.ndarray, *named: Optional[Sequence[int]]) -> None:
     """Refuse named channels that a multi-channel file does not have."""
     n_ch = data.shape[1] if data.ndim > 1 else 1
-    absent = sorted({i for side in named for i in side or () if not 0 <= i < n_ch})
+    absent = sorted({i for side in named if side is not None for i in side if not 0 <= i < n_ch})
     if absent and n_ch > 1:  # a mono file has no sides to name
         raise ValueError(
             f"No channel {absent} in a file of {n_ch} channels, counted from 0"
@@ -101,7 +101,8 @@ def split_channels(
     n_ch = data.shape[1]
     default_mic, default_system = default_layout(n_ch)
     if mic_channels is None:
-        mic_channels = _the_other_side(system_channels or (), default_mic, n_ch)
+        named = () if system_channels is None else system_channels
+        mic_channels = _the_other_side(named, default_mic, n_ch)
     if system_channels is None:
         system_channels = _the_other_side(mic_channels, default_system, n_ch)
     out: dict[Channel, np.ndarray] = {}

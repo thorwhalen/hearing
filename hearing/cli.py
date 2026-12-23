@@ -223,6 +223,8 @@ def live(
             others, as MIC:SYSTEM (see `transcribe --channels`).
     """
     sides = _channel_options(channels)
+    if sides and tap_app and not path:
+        raise SystemExit("--channels is for a file or a device, not for --tap-app")
 
     import asyncio
 
