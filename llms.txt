@@ -20,7 +20,7 @@
 - [hearing.types](_autosummary/hearing.types.html.md): Shared data model for the hearing pipeline.
 - [hearing.vad](_autosummary/hearing.vad.html.md): Voice-activity detection and utterance segmentation — re-exported from scribed.
 - [For AI agents](ai-agents.html.md): hearing ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 09:51 UTC from commit b84b889 on branch main, for hearing...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 11:59 UTC from commit cda7e71 on branch main, for hearing...
 
 ## Optional
 
