@@ -40,6 +40,7 @@ class _NoEngine:
     [
         (dict(pipeline=lambda x: None, identify=lambda *a: {}), ValueError),
         (dict(identify="nosuchmodule_x:f"), ModuleNotFoundError),
+        (dict(model="nosuch/model"), ValueError),
     ],
 )
 def test_a_bad_configuration_fails_before_transcription(tmp_path, options, error):
@@ -63,3 +64,33 @@ def test_a_short_prefix_keeps_real_names():
     d = PyannoteDiarizer(speaker_prefix="S")
     assert d._speaker("0", {"0": {"label": "Sam"}}, clusters={"0"}) == "Sam"
     assert d._speaker("0", {"0": {"label": "s0"}}, clusters={"0"}) == "S0"
+
+
+def test_an_injected_diarizer_needs_no_known_model():
+    PyannoteDiarizer(model="mine", diarizer=lambda *_, **__: []).check_config()
+    PyannoteDiarizer(model="mine", pipeline=lambda _: None).check_config()
+
+
+@pytest.mark.parametrize(
+    "turns,speaker",
+    [
+        ([(0, 3, "A"), (3.4, 6.4, "A"), (6.4, 9.6, "B")], "spk_A"),  # 6 s against 3.2
+        ([(0, 3, "A"), (3.4, 9.6, "B")], "spk_B"),
+        ([(0, 4, "A"), (4, 8, "B")], "spk_A"),  # a tie: the first to talk
+        ([(0, 4, "A"), (1, 4.3, "A"), (4.5, 9.6, "B")], "spk_B"),  # counted once
+        ([(0, 9, "A"), (1, 2, "A"), (3, 8, "A"), (0, 9.5, "B")], "spk_B"),
+        ([(9.7, 12, "B"), (20, 90, "A")], "spk_B"),  # none inside: the nearest
+        ([(20, 90, "A")], None),
+    ],
+)
+def test_a_segment_takes_the_speaker_who_talks_most_in_it(turns, speaker):
+    from scribed.diarize import as_turns
+
+    from hearing.types import TimeSpan, TranscriptSegment
+
+    segment = TranscriptSegment("x", TimeSpan(0, 9_600), channel=Channel.SYSTEM)
+    diarizer = PyannoteDiarizer(diarizer=lambda *_, **__: as_turns(turns))
+    (labelled,) = diarizer.assign_speakers(
+        [segment], audio=np.zeros(16_000, dtype="float32"), sample_rate=16_000
+    )
+    assert labelled.speaker == speaker

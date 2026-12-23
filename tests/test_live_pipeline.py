@@ -6,6 +6,7 @@ dispatch. A real-whisper live run lives in ``test_integration_say_whisper.py``.
 """
 
 import asyncio
+import contextlib
 
 import numpy as np
 import pytest
@@ -180,3 +181,267 @@ def test_live_diarizer_false_leaves_segments_unlabelled(two_turn_stereo):
     segs = _run_live(source, engine=FakeStreamingSTT(), diarizer=False)
     assert {s.channel for s in segs} == {Channel.MIC, Channel.SYSTEM}
     assert {s.speaker for s in segs} == {None}
+
+
+class _ReturnsEarly:
+    """Ends the first channel after one block; transcribes the other whole."""
+
+    def __init__(self):
+        self.streams = 0
+
+    async def stream_transcribe(self, frames, *, sample_rate):
+        self.streams += 1
+        first = self.streams == 1
+        async for _ in frames:
+            yield TranscriptSegment("x", TimeSpan(0, 10), meta={"final": True})
+            if first:
+                return
+
+
+@pytest.mark.parametrize("queue_max", [1, 2, 0])
+def test_an_engine_that_ends_early_ends_its_channel_only(two_turn_stereo, queue_max):
+    async def run():
+        source = StreamingFileCapture(two_turn_stereo, block_ms=20)
+        stream = live_transcribe(
+            source=source, engine=_ReturnsEarly(), audio_queue_max=queue_max
+        )
+        return [seg.speaker async for seg in stream]
+
+    speakers = asyncio.run(asyncio.wait_for(run(), timeout=10))
+    assert speakers.count(ME) == 1
+    assert speakers.count(THEM) == 100  # every 20 ms block of the 2 seconds
+
+
+class _CancelsItself:
+    async def stream_transcribe(self, frames, *, sample_rate):
+        async for _ in frames:
+            raise asyncio.CancelledError
+        yield
+
+
+class _SourceCancelsItself:
+    sample_rate = 16_000
+
+    async def astream(self):
+        raise asyncio.CancelledError
+        yield
+
+
+class _RaisesStopIteration:
+    def assign_speakers(self, segments, **_):
+        raise StopIteration
+
+
+@pytest.mark.parametrize(
+    "broken, error",
+    [
+        ({"engine": _CancelsItself()}, "cancelled itself"),
+        ({"source": _SourceCancelsItself()}, "cancelled itself"),
+        ({"diarizer": _RaisesStopIteration()}, "StopIteration"),
+    ],
+    ids=["engine", "source", "diarizer"],
+)
+def test_an_ending_that_is_not_an_error_never_hangs(two_turn_stereo, broken, error):
+    test_a_failure_is_raised_and_never_hangs(two_turn_stereo, broken, error)
+
+
+class _Stop(BaseException):
+    pass
+
+
+class _RaisesStop:
+    async def stream_transcribe(self, frames, *, sample_rate):
+        raise _Stop("not an Exception")
+        yield
+
+
+def test_a_failure_that_is_no_exception_is_raised_not_yielded(two_turn_stereo):
+    async def run():
+        source = StreamingFileCapture(two_turn_stereo, block_ms=20)
+        return [s async for s in live_transcribe(source=source, engine=_RaisesStop())]
+
+    with pytest.raises(_Stop):
+        asyncio.run(asyncio.wait_for(run(), timeout=10))
+
+
+class _Endless:
+    """One block of the first channel, then after ``gap`` steps the other, for ever."""
+
+    sample_rate = 16_000
+
+    def __init__(self, gap):
+        self.gap, self.closed = gap, 0
+
+    async def astream(self):
+        try:
+            channel = Channel.MIC
+            while True:
+                yield channel, np.zeros(16, dtype="float32")
+                for _ in range(self.gap):
+                    await asyncio.sleep(0)
+                channel = Channel.SYSTEM
+        finally:
+            self.closed += 1
+
+
+class _CountsStreams(_SegmentPerBlock):
+    open = 0
+
+    async def stream_transcribe(self, frames, *, sample_rate):
+        self.open += 1
+        try:
+            async for seg in super().stream_transcribe(frames, sample_rate=sample_rate):
+                yield seg
+        finally:
+            self.open -= 1
+
+
+@pytest.mark.parametrize("gap", range(8))
+@pytest.mark.parametrize("ending", ["leaves", "is cancelled"])
+def test_nothing_is_left_running_once_the_consumer_is_gone(gap, ending):
+    """Whatever step the other channel starts in; a cancellation is not an error."""
+    source, engine = _Endless(gap), _CountsStreams()
+
+    async def consume():
+        stream = live_transcribe(source=source, engine=engine)
+        async for _ in stream:
+            if ending == "leaves":
+                break
+        await stream.aclose()
+
+    async def run():
+        before = asyncio.all_tasks()
+        consumer = asyncio.ensure_future(consume())
+        if ending == "is cancelled":
+            for _ in range(gap + 2):
+                await asyncio.sleep(0)
+            consumer.cancel()
+        await asyncio.wait({consumer})
+        assert consumer.cancelled() == (ending == "is cancelled")
+        for _ in range(10):
+            await asyncio.sleep(0)
+        assert asyncio.all_tasks() - before == set()
+        assert engine.open == 0
+
+    asyncio.run(asyncio.wait_for(run(), timeout=10))
+
+
+class _ClosesSlowly(_CountsStreams):
+    closed = 0
+
+    async def stream_transcribe(self, frames, *, sample_rate):
+        try:
+            async for seg in super().stream_transcribe(frames, sample_rate=sample_rate):
+                yield seg
+        finally:
+            await asyncio.sleep(0.01)  # say, a connection's last words
+            self.closed += 1
+
+
+@pytest.mark.parametrize("ending", ["leaves", "is cancelled"])
+def test_an_engine_may_finish_closing_once_the_consumer_is_gone(ending):
+    engine = _ClosesSlowly()
+
+    async def consume():
+        async with contextlib.aclosing(
+            live_transcribe(source=_Endless(1), engine=engine)
+        ) as stream:
+            async for _ in stream:
+                if engine.open == 2 and ending == "leaves":
+                    break
+                await asyncio.sleep(0)
+
+    async def run():
+        consumer = asyncio.ensure_future(consume())
+        await asyncio.wait({consumer}, timeout=0.05)
+        consumer.cancel()  # nothing, where it left by itself
+        await asyncio.wait({consumer})
+        await asyncio.sleep(0.05)
+        assert engine.closed == 2  # one for each channel
+
+    asyncio.run(asyncio.wait_for(run(), timeout=10))
+
+
+class _LeavesAReader:
+    """Reads its audio in a task of its own, and returns after ``steps`` steps."""
+
+    def __init__(self, steps):
+        self.steps, self.readers = steps, []
+
+    async def stream_transcribe(self, frames, *, sample_rate):
+        async def read():
+            async for _ in frames:
+                pass
+
+        self.readers.append(asyncio.ensure_future(read()))
+        for _ in range(self.steps):
+            await asyncio.sleep(0)
+        return
+        yield
+
+
+@pytest.mark.parametrize("steps", range(12))
+@pytest.mark.parametrize("queue_max", [1, 2, 64])
+def test_a_reader_left_behind_by_an_engine_still_gets_the_end(
+    two_turn_stereo, steps, queue_max
+):
+    engine = _LeavesAReader(steps)
+
+    async def run():
+        source = StreamingFileCapture(two_turn_stereo, block_ms=1000)
+        async for _ in live_transcribe(
+            source=source, engine=engine, audio_queue_max=queue_max
+        ):
+            pass
+        assert len(engine.readers) == 2
+        await asyncio.wait_for(asyncio.gather(*engine.readers), timeout=2)
+
+    asyncio.run(asyncio.wait_for(run(), timeout=10))
+
+
+class _WaitsForItsFeeder:
+    """Hands its audio on in a task of its own, and closes once that one has ended."""
+
+    opened = closed = 0
+
+    async def stream_transcribe(self, frames, *, sample_rate):
+        sent = asyncio.Queue()
+
+        async def feed():
+            async for block in frames:
+                await sent.put(block)
+
+        self.opened += 1
+        feeder = asyncio.ensure_future(feed())
+        try:
+            while True:
+                await sent.get()
+                yield TranscriptSegment("w", TimeSpan(0, 1), meta={"final": True})
+        finally:
+            await asyncio.wait({feeder})
+            self.closed += 1
+
+
+@pytest.mark.parametrize("ending", ["leaves", "is cancelled"])
+def test_an_engine_that_waits_for_its_own_reader_closes_too(ending):
+    engine = _WaitsForItsFeeder()
+
+    async def consume():
+        async with contextlib.aclosing(
+            live_transcribe(source=_Endless(1), engine=engine)
+        ) as stream:
+            async for _ in stream:
+                if engine.opened == 2 and ending == "leaves":
+                    break
+
+    async def run():
+        before = asyncio.all_tasks()
+        consumer = asyncio.ensure_future(consume())
+        await asyncio.wait({consumer}, timeout=0.05)
+        consumer.cancel()  # nothing, where it left by itself
+        await asyncio.wait({consumer})
+        await asyncio.sleep(0.05)
+        assert engine.closed == engine.opened == 2
+        assert asyncio.all_tasks() - before == set()
+
+    asyncio.run(asyncio.wait_for(run(), timeout=10))
