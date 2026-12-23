@@ -4,10 +4,18 @@ hearing.capture
 .. automodule:: hearing.capture
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      AGGREGATE_LAYOUT
+      STEREO_LAYOUT
+   
    .. rubric:: Functions
 
    .. autosummary::
    
+      default_layout
       split_channels
    
    .. rubric:: Classes

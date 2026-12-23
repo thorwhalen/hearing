@@ -33,7 +33,7 @@ Report which optional components are installed and what’s missing.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### hearing.cli.live(path=None, `*`, engine='whisper', model=None, device=None, tap_app=None, block_ms=200, realtime=False)
+### hearing.cli.live(path=None, `*`, engine='whisper', model=None, device=None, tap_app=None, block_ms=200, realtime=False, channels=None)
 
 Run the LIVE streaming pipeline, printing segments as utterances finalize.
 
@@ -49,6 +49,8 @@ Run the LIVE streaming pipeline, printing segments as utterances finalize.
     device (pcmtap; macOS 14.2+); use ‘all’ for the whole Mac.
   * **block_ms** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – streaming block size in milliseconds.
   * **realtime** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – when streaming a file, pace it in real time (else as-fast-as).
+  * **channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – for a file or a device, which channels are you and which the
+    others, as MIC:SYSTEM (see `transcribe --channels`).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -84,7 +86,7 @@ Serve the HTTP API (FastAPI) the frontend talks to.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### hearing.cli.summarize(path, `*`, agent='auto', model=None, context=None, context_dir=None, retriever='keyword', web_search=False, engine='whisper', transcribe_model=None, split=True)
+### hearing.cli.summarize(path, `*`, agent='auto', model=None, context=None, context_dir=None, retriever='keyword', web_search=False, engine='whisper', transcribe_model=None, split=True, channels=None)
 
 Transcribe a meeting and produce AI notes (summary, actions, questions).
 
@@ -102,10 +104,12 @@ Transcribe a meeting and produce AI notes (summary, actions, questions).
   * **engine** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – STT engine (same choices as `transcribe --engine`).
   * **transcribe_model** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – STT model override (omit for the engine’s default).
   * **split** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – split mic/system channels (me vs them).
+  * **channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – which channels are you and which the others, as MIC:SYSTEM (see
+    `transcribe --channels`).
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### hearing.cli.transcribe(path, `*`, engine='whisper', model=None, language=None, split=True, diarize=True, out=None, fmt='text', save=None)
+### hearing.cli.transcribe(path, `*`, engine='whisper', model=None, language=None, split=True, channels=None, diarize=True, out=None, fmt='text', save=None)
 
 Transcribe an audio file to text or JSON.
 
@@ -119,6 +123,8 @@ Transcribe an audio file to text or JSON.
     “nova-3”); omit for the engine’s default.
   * **language** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – force a language code (e.g. “en”); omit to auto-detect.
   * **split** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – split mic/system channels for multi-channel files (me vs them).
+  * **channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – which channels are you and which the others, as MIC:SYSTEM, e.g.
+    “0:1,2”. Default: 0:1; in a file of four or more channels, 0,1:2,3.
   * **diarize** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – apply the channel-trick “me vs them” labelling.
   * **out** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – write to this path (.json -> JSON, else formatted text); else stdout.
   * **fmt** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – stdout/text format — “text” or “json”.

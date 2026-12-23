@@ -12,10 +12,17 @@ The generic, channel-agnostic conditioning (decode, down-mix, resample, energy) 
 lives in `scribed.audio` and is re-exported here for backward compatibility —
 hearing owns only the multi-channel / “me vs them” concerns.
 
+### Module Attributes
+
+| [`AGGREGATE_LAYOUT`](#hearing.capture.AGGREGATE_LAYOUT)   | `(mic, system)` columns of an Aggregate Device of a microphone and BlackHole 2ch.   |
+|---------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| [`STEREO_LAYOUT`](#hearing.capture.STEREO_LAYOUT)      | `(mic, system)` columns of a file with fewer channels than that.                    |
+
 ### Functions
 
-| [`split_channels`](#hearing.capture.split_channels)(data, \*[, mic_channels, ...])   | Split a multi-channel array into per-`Channel` mono arrays.   |
-|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
+| [`default_layout`](#hearing.capture.default_layout)(n_channels)                    | The `(mic, system)` columns assumed for a recording of `n_channels`.   |
+|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
+| [`split_channels`](#hearing.capture.split_channels)(data, \*[, mic_channels, ...]) | Split a multi-channel array into per-`Channel` mono arrays.            |
 
 ### Classes
 
@@ -25,7 +32,11 @@ hearing owns only the multi-channel / “me vs them” concerns.
 | [`ProcessTapCapture`](#hearing.capture.ProcessTapCapture)([app, pid, exclude, mute, ...]) | Live macOS capture of what *apps play*, with no virtual device (pcmtap).                                                      |
 | [`StreamingFileCapture`](#hearing.capture.StreamingFileCapture)(path[, block_ms, ...])       | A *streaming* [`CaptureSource`](hearing.interfaces.html.md#hearing.interfaces.CaptureSource) over a file.    |
 
-### *class* hearing.capture.ChannelSplitFileCapture(path, mic_channels=(0,), system_channels=(1,))
+### hearing.capture.AGGREGATE_LAYOUT *= ((0, 1), (2, 3))*
+
+`(mic, system)` columns of an Aggregate Device of a microphone and BlackHole 2ch.
+
+### *class* hearing.capture.ChannelSplitFileCapture(path, mic_channels=None, system_channels=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -128,7 +139,11 @@ Open the tap and yield `(Channel.SYSTEM, mono block)` blocks until it ends or is
 * **Return type:**
   [`AsyncIterator`](https://docs.python.org/3/library/typing.html#typing.AsyncIterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Channel`](hearing.types.html.md#hearing.types.Channel), `ndarray`]]
 
-### *class* hearing.capture.StreamingFileCapture(path, block_ms=200, realtime=False, mic_channels=(0,), system_channels=(1,))
+### hearing.capture.STEREO_LAYOUT *= ((0,), (1,))*
+
+`(mic, system)` columns of a file with fewer channels than that.
+
+### *class* hearing.capture.StreamingFileCapture(path, block_ms=200, realtime=False, mic_channels=None, system_channels=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -160,7 +175,19 @@ Batch view: whole clip per channel.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Channel`](hearing.types.html.md#hearing.types.Channel), `ndarray`]]
 
-### hearing.capture.split_channels(data, `*`, mic_channels=(0,), system_channels=(1,))
+### hearing.capture.default_layout(n_channels)
+
+The `(mic, system)` columns assumed for a recording of `n_channels`.
+
+```pycon
+>>> default_layout(2), default_layout(4)
+(((0,), (1,)), ((0, 1), (2, 3)))
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)], [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]]
+
+### hearing.capture.split_channels(data, `*`, mic_channels=None, system_channels=None)
 
 Split a multi-channel array into per-`Channel` mono arrays.
 
@@ -170,8 +197,10 @@ system audio on another — so we can slice the columns apart. A mono file
 
 * **Parameters:**
   * **data** (`ndarray`) – shape `(n_samples,)` or `(n_samples, n_channels)`.
-  * **mic_channels** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – column indices carrying the local microphone.
-  * **system_channels** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – column indices carrying captured system audio.
+  * **mic_channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – column indices carrying the local microphone.
+  * **system_channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – column indices carrying captured system audio.
+    Both left out come from [`default_layout()`](#hearing.capture.default_layout); one left out is its
+    default without the channels named for the other.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`Channel`](hearing.types.html.md#hearing.types.Channel), `ndarray`]
 * **Returns:**

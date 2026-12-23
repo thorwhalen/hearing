@@ -5,17 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-23 11:59 UTC** from commit <a href="https://github.com/thorwhalen/hearing/commit/cda7e717a23a92497816bb4f902db923c4212f86"><code>cda7e71</code></a> on branch <code>main</code>, for **hearing 0.0.27** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-23 12:03 UTC** from commit <a href="https://github.com/thorwhalen/hearing/commit/5f348271aed29e3ce85070594af23940d810b62b"><code>5f34827</code></a> on branch <code>main</code>, for **hearing 0.0.28** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.28) is behind the latest release on PyPI (0.0.29): `pip install hearing` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/thorwhalen/hearing/commit/cda7e717a23a92497816bb4f902db923c4212f86"><code>cda7e717a23a92497816bb4f902db923c4212f86</code></a> |
+| Commit | <a href="https://github.com/thorwhalen/hearing/commit/5f348271aed29e3ce85070594af23940d810b62b"><code>5f348271aed29e3ce85070594af23940d810b62b</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +28,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>thorwhalen/hearing</code> |
-| Run | <a href="https://github.com/thorwhalen/hearing/actions/runs/51326419854">51326419854</a> |
+| Run | <a href="https://github.com/thorwhalen/hearing/actions/runs/51327148168">51327148168</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>cda7e717a23a92497816bb4f902db923c4212f86</code> (in the history of the built commit) |
+| Event commit | <code>5f348271aed29e3ce85070594af23940d810b62b</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +55,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/hearing/0.0.27/">0.0.27</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/hearing/0.0.29/">0.0.29</a>, newer than the documented version (0.0.28).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout cda7e717a23a92497816bb4f902db923c4212f86
+git checkout 5f348271aed29e3ce85070594af23940d810b62b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

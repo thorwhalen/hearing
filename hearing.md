@@ -1,4 +1,4 @@
-> built 2026-12-23 11:59 UTC from cda7e71 (main) · hearing 0.0.27. Details: build_info.json
+> built 2026-12-23 12:03 UTC from 5f34827 (main) · hearing 0.0.28. Details: build_info.json
 
 # index.html.md
 
@@ -390,7 +390,7 @@ when none is injected.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### hearing.transcribe(source, `*`, engine=None, diarizer=None, agent=None, language=None, split=True, mic_channels=(0,), system_channels=(1,), record=None, record_audio=False)
+### hearing.transcribe(source, `*`, engine=None, diarizer=None, agent=None, language=None, split=True, mic_channels=None, system_channels=None, record=None, record_audio=False)
 
 Transcribe an audio source to a [`Transcript`](_autosummary/hearing.types.html.md#hearing.types.Transcript).
 
@@ -408,7 +408,9 @@ file is multi-channel, and the free “me vs them” channel-trick diarizer.
     (batch). Its output is stored under `transcript.meta['insight']`.
   * **language** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – force a language code (e.g. “en”); `None` = auto-detect.
   * **split** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – split mic/system channels when the source is multi-channel.
-  * **system_channels** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – column indices for the channel split.
+  * **system_channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – column indices for the channel split.
+    Default: 0 and 1; in a file of four or more channels, 0-1 and 2-3 (an
+    Aggregate Device of a microphone and BlackHole).
   * **record** – optional `MutableMapping` store (e.g. a dol store) or
     [`MeetingStore`](_autosummary/hearing.storage.html.md#hearing.storage.MeetingStore) to persist the transcript JSON
     (with the agent’s insight) under key `"<source>.transcript.json"`,
@@ -604,10 +606,17 @@ The generic, channel-agnostic conditioning (decode, down-mix, resample, energy) 
 lives in `scribed.audio` and is re-exported here for backward compatibility —
 hearing owns only the multi-channel / “me vs them” concerns.
 
+### Module Attributes
+
+| [`AGGREGATE_LAYOUT`](_autosummary/hearing.capture.html.md#hearing.capture.AGGREGATE_LAYOUT)   | `(mic, system)` columns of an Aggregate Device of a microphone and BlackHole 2ch.   |
+|---------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| [`STEREO_LAYOUT`](_autosummary/hearing.capture.html.md#hearing.capture.STEREO_LAYOUT)      | `(mic, system)` columns of a file with fewer channels than that.                    |
+
 ### Functions
 
-| [`split_channels`](_autosummary/hearing.capture.html.md#hearing.capture.split_channels)(data, \*[, mic_channels, ...])   | Split a multi-channel array into per-`Channel` mono arrays.   |
-|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
+| [`default_layout`](_autosummary/hearing.capture.html.md#hearing.capture.default_layout)(n_channels)                    | The `(mic, system)` columns assumed for a recording of `n_channels`.   |
+|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
+| [`split_channels`](_autosummary/hearing.capture.html.md#hearing.capture.split_channels)(data, \*[, mic_channels, ...]) | Split a multi-channel array into per-`Channel` mono arrays.            |
 
 ### Classes
 
@@ -617,7 +626,11 @@ hearing owns only the multi-channel / “me vs them” concerns.
 | [`ProcessTapCapture`](_autosummary/hearing.capture.html.md#hearing.capture.ProcessTapCapture)([app, pid, exclude, mute, ...]) | Live macOS capture of what *apps play*, with no virtual device (pcmtap).                                                      |
 | [`StreamingFileCapture`](_autosummary/hearing.capture.html.md#hearing.capture.StreamingFileCapture)(path[, block_ms, ...])       | A *streaming* [`CaptureSource`](_autosummary/hearing.interfaces.html.md#hearing.interfaces.CaptureSource) over a file.    |
 
-### *class* hearing.capture.ChannelSplitFileCapture(path, mic_channels=(0,), system_channels=(1,))
+### hearing.capture.AGGREGATE_LAYOUT *= ((0, 1), (2, 3))*
+
+`(mic, system)` columns of an Aggregate Device of a microphone and BlackHole 2ch.
+
+### *class* hearing.capture.ChannelSplitFileCapture(path, mic_channels=None, system_channels=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -720,7 +733,11 @@ Open the tap and yield `(Channel.SYSTEM, mono block)` blocks until it ends or is
 * **Return type:**
   [`AsyncIterator`](https://docs.python.org/3/library/typing.html#typing.AsyncIterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Channel`](_autosummary/hearing.types.html.md#hearing.types.Channel), `ndarray`]]
 
-### *class* hearing.capture.StreamingFileCapture(path, block_ms=200, realtime=False, mic_channels=(0,), system_channels=(1,))
+### hearing.capture.STEREO_LAYOUT *= ((0,), (1,))*
+
+`(mic, system)` columns of a file with fewer channels than that.
+
+### *class* hearing.capture.StreamingFileCapture(path, block_ms=200, realtime=False, mic_channels=None, system_channels=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -752,7 +769,19 @@ Batch view: whole clip per channel.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Channel`](_autosummary/hearing.types.html.md#hearing.types.Channel), `ndarray`]]
 
-### hearing.capture.split_channels(data, `*`, mic_channels=(0,), system_channels=(1,))
+### hearing.capture.default_layout(n_channels)
+
+The `(mic, system)` columns assumed for a recording of `n_channels`.
+
+```pycon
+>>> default_layout(2), default_layout(4)
+(((0,), (1,)), ((0, 1), (2, 3)))
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)], [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]]
+
+### hearing.capture.split_channels(data, `*`, mic_channels=None, system_channels=None)
 
 Split a multi-channel array into per-`Channel` mono arrays.
 
@@ -762,8 +791,10 @@ system audio on another — so we can slice the columns apart. A mono file
 
 * **Parameters:**
   * **data** (`ndarray`) – shape `(n_samples,)` or `(n_samples, n_channels)`.
-  * **mic_channels** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – column indices carrying the local microphone.
-  * **system_channels** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – column indices carrying captured system audio.
+  * **mic_channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – column indices carrying the local microphone.
+  * **system_channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – column indices carrying captured system audio.
+    Both left out come from [`default_layout()`](_autosummary/hearing.capture.html.md#hearing.capture.default_layout); one left out is its
+    default without the channels named for the other.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`Channel`](_autosummary/hearing.types.html.md#hearing.types.Channel), `ndarray`]
 * **Returns:**
@@ -808,7 +839,7 @@ Report which optional components are installed and what’s missing.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### hearing.cli.live(path=None, `*`, engine='whisper', model=None, device=None, tap_app=None, block_ms=200, realtime=False)
+### hearing.cli.live(path=None, `*`, engine='whisper', model=None, device=None, tap_app=None, block_ms=200, realtime=False, channels=None)
 
 Run the LIVE streaming pipeline, printing segments as utterances finalize.
 
@@ -824,6 +855,8 @@ Run the LIVE streaming pipeline, printing segments as utterances finalize.
     device (pcmtap; macOS 14.2+); use ‘all’ for the whole Mac.
   * **block_ms** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – streaming block size in milliseconds.
   * **realtime** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – when streaming a file, pace it in real time (else as-fast-as).
+  * **channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – for a file or a device, which channels are you and which the
+    others, as MIC:SYSTEM (see `transcribe --channels`).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -859,7 +892,7 @@ Serve the HTTP API (FastAPI) the frontend talks to.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### hearing.cli.summarize(path, `*`, agent='auto', model=None, context=None, context_dir=None, retriever='keyword', web_search=False, engine='whisper', transcribe_model=None, split=True)
+### hearing.cli.summarize(path, `*`, agent='auto', model=None, context=None, context_dir=None, retriever='keyword', web_search=False, engine='whisper', transcribe_model=None, split=True, channels=None)
 
 Transcribe a meeting and produce AI notes (summary, actions, questions).
 
@@ -877,10 +910,12 @@ Transcribe a meeting and produce AI notes (summary, actions, questions).
   * **engine** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – STT engine (same choices as `transcribe --engine`).
   * **transcribe_model** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – STT model override (omit for the engine’s default).
   * **split** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – split mic/system channels (me vs them).
+  * **channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – which channels are you and which the others, as MIC:SYSTEM (see
+    `transcribe --channels`).
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### hearing.cli.transcribe(path, `*`, engine='whisper', model=None, language=None, split=True, diarize=True, out=None, fmt='text', save=None)
+### hearing.cli.transcribe(path, `*`, engine='whisper', model=None, language=None, split=True, channels=None, diarize=True, out=None, fmt='text', save=None)
 
 Transcribe an audio file to text or JSON.
 
@@ -894,6 +929,8 @@ Transcribe an audio file to text or JSON.
     “nova-3”); omit for the engine’s default.
   * **language** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – force a language code (e.g. “en”); omit to auto-detect.
   * **split** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – split mic/system channels for multi-channel files (me vs them).
+  * **channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – which channels are you and which the others, as MIC:SYSTEM, e.g.
+    “0:1,2”. Default: 0:1; in a file of four or more channels, 0,1:2,3.
   * **diarize** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – apply the channel-trick “me vs them” labelling.
   * **out** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – write to this path (.json -> JSON, else formatted text); else stdout.
   * **fmt** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – stdout/text format — “text” or “json”.
@@ -1410,7 +1447,7 @@ when none is injected.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### hearing.pipeline.transcribe(source, `*`, engine=None, diarizer=None, agent=None, language=None, split=True, mic_channels=(0,), system_channels=(1,), record=None, record_audio=False)
+### hearing.pipeline.transcribe(source, `*`, engine=None, diarizer=None, agent=None, language=None, split=True, mic_channels=None, system_channels=None, record=None, record_audio=False)
 
 Transcribe an audio source to a [`Transcript`](_autosummary/hearing.types.html.md#hearing.types.Transcript).
 
@@ -1428,7 +1465,9 @@ file is multi-channel, and the free “me vs them” channel-trick diarizer.
     (batch). Its output is stored under `transcript.meta['insight']`.
   * **language** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – force a language code (e.g. “en”); `None` = auto-detect.
   * **split** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – split mic/system channels when the source is multi-channel.
-  * **system_channels** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – column indices for the channel split.
+  * **system_channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – column indices for the channel split.
+    Default: 0 and 1; in a file of four or more channels, 0-1 and 2-3 (an
+    Aggregate Device of a microphone and BlackHole).
   * **record** – optional `MutableMapping` store (e.g. a dol store) or
     [`MeetingStore`](_autosummary/hearing.storage.html.md#hearing.storage.MeetingStore) to persist the transcript JSON
     (with the agent’s insight) under key `"<source>.transcript.json"`,
@@ -2167,16 +2206,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 11:59 UTC** from commit cda7e71 on branch main, for **hearing 0.0.27** (from pyproject.toml).
+This documentation was built on **2026-12-23 12:03 UTC** from commit 5f34827 on branch main, for **hearing 0.0.28** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.28) is behind the latest release on PyPI (0.0.29): `pip install hearing` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | cda7e717a23a92497816bb4f902db923c4212f86 |
+| Commit              | 5f348271aed29e3ce85070594af23940d810b62b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2187,9 +2228,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/hearing                                                            |
-| Run          | 51326419854                                                                   |
+| Run          | 51327148168                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | cda7e717a23a92497816bb4f902db923c4212f86 (in the history of the built commit) |
+| Event commit | 5f348271aed29e3ce85070594af23940d810b62b (in the history of the built commit) |
 
 ## Tools
 
@@ -2214,13 +2255,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.27, the same as the documented version.
+Latest release: 0.0.29, newer than the documented version (0.0.28).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout cda7e717a23a92497816bb4f902db923c4212f86
+git checkout 5f348271aed29e3ce85070594af23940d810b62b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

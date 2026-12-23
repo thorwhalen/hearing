@@ -270,11 +270,31 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">cw</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_channel_options</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""A ``--channels MIC:SYSTEM`` value as the pipeline's channel options.</span>
+
+<span class="sd">    &gt;&gt;&gt; _channel_options("0:1,2")</span>
+<span class="sd">    {'mic_channels': (0,), 'system_channels': (1, 2)}</span>
+<span class="sd">    &gt;&gt;&gt; _channel_options(None)</span>
+<span class="sd">    {}</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\d+(,\d+)*:\d+(,\d+)*"</span><span class="p">,</span> <span class="n">text</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span>
+            <span class="s2">"Channels are MIC:SYSTEM, numbers from 0 with commas between them, "</span>
+            <span class="sa">f</span><span class="s2">"such as 0:1 or 0,1:2,3; got </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="n">mic</span><span class="p">,</span> <span class="n">system</span> <span class="o">=</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">side</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)))</span> <span class="k">for</span> <span class="n">side</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"mic_channels"</span><span class="p">:</span> <span class="n">mic</span><span class="p">,</span> <span class="s2">"system_channels"</span><span class="p">:</span> <span class="n">system</span><span class="p">}</span>
 
 
 <div class="viewcode-block" id="transcribe">
@@ -286,6 +306,7 @@
     <span class="n">model</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">language</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">split</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">channels</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">diarize</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="n">out</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">fmt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"text"</span><span class="p">,</span>
@@ -303,12 +324,16 @@
 <span class="sd">            "nova-3"); omit for the engine's default.</span>
 <span class="sd">        language: force a language code (e.g. "en"); omit to auto-detect.</span>
 <span class="sd">        split: split mic/system channels for multi-channel files (me vs them).</span>
+<span class="sd">        channels: which channels are you and which the others, as MIC:SYSTEM, e.g.</span>
+<span class="sd">            "0:1,2". Default: 0:1; in a file of four or more channels, 0,1:2,3.</span>
 <span class="sd">        diarize: apply the channel-trick "me vs them" labelling.</span>
 <span class="sd">        out: write to this path (.json -&gt; JSON, else formatted text); else stdout.</span>
 <span class="sd">        fmt: stdout/text format — "text" or "json".</span>
 <span class="sd">        save: persist the transcript to this store/folder (keyed by the file stem),</span>
 <span class="sd">            so post-meeting agents can load the full transcript later.</span>
 <span class="sd">    """</span>
+    <span class="n">sides</span> <span class="o">=</span> <span class="n">_channel_options</span><span class="p">(</span><span class="n">channels</span><span class="p">)</span>
+
     <span class="kn">from</span><span class="w"> </span><span class="nn">hearing</span><span class="w"> </span><span class="kn">import</span> <span class="n">transcribe</span> <span class="k">as</span> <span class="n">_transcribe</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">hearing.diarize</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelTrickDiarizer</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">hearing.storage</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeetingStore</span>
@@ -323,6 +348,7 @@
         <span class="n">diarizer</span><span class="o">=</span><span class="n">ChannelTrickDiarizer</span><span class="p">()</span> <span class="k">if</span> <span class="n">diarize</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">language</span><span class="o">=</span><span class="n">language</span><span class="p">,</span>
         <span class="n">split</span><span class="o">=</span><span class="n">split</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">sides</span><span class="p">,</span>
     <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -358,6 +384,7 @@
     <span class="n">engine</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"whisper"</span><span class="p">,</span>
     <span class="n">transcribe_model</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">split</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">channels</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Transcribe a meeting and produce AI notes (summary, actions, questions).</span>
 
@@ -375,7 +402,11 @@
 <span class="sd">        engine: STT engine (same choices as `transcribe --engine`).</span>
 <span class="sd">        transcribe_model: STT model override (omit for the engine's default).</span>
 <span class="sd">        split: split mic/system channels (me vs them).</span>
+<span class="sd">        channels: which channels are you and which the others, as MIC:SYSTEM (see</span>
+<span class="sd">            `transcribe --channels`).</span>
 <span class="sd">    """</span>
+    <span class="n">sides</span> <span class="o">=</span> <span class="n">_channel_options</span><span class="p">(</span><span class="n">channels</span><span class="p">)</span>
+
     <span class="kn">from</span><span class="w"> </span><span class="nn">hearing.agents</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_default_agent</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">hearing.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">summarize</span> <span class="k">as</span> <span class="n">_summarize</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">hearing.stt</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_engine</span>
@@ -403,6 +434,7 @@
         <span class="n">agent</span><span class="o">=</span><span class="n">chosen</span><span class="p">,</span>
         <span class="n">engine</span><span class="o">=</span><span class="n">get_engine</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="n">model_size</span><span class="o">=</span><span class="n">transcribe_model</span><span class="p">),</span>
         <span class="n">split</span><span class="o">=</span><span class="n">split</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">sides</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -439,6 +471,7 @@
     <span class="n">tap_app</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">block_ms</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">200</span><span class="p">,</span>
     <span class="n">realtime</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">channels</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Run the LIVE streaming pipeline, printing segments as utterances finalize.</span>
 
@@ -454,7 +487,13 @@
 <span class="sd">            device (pcmtap; macOS 14.2+); use 'all' for the whole Mac.</span>
 <span class="sd">        block_ms: streaming block size in milliseconds.</span>
 <span class="sd">        realtime: when streaming a file, pace it in real time (else as-fast-as).</span>
+<span class="sd">        channels: for a file or a device, which channels are you and which the</span>
+<span class="sd">            others, as MIC:SYSTEM (see `transcribe --channels`).</span>
 <span class="sd">    """</span>
+    <span class="n">sides</span> <span class="o">=</span> <span class="n">_channel_options</span><span class="p">(</span><span class="n">channels</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">sides</span> <span class="ow">and</span> <span class="n">tap_app</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">path</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="s2">"--channels is for a file or a device, not for --tap-app"</span><span class="p">)</span>
+
     <span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
 
     <span class="kn">from</span><span class="w"> </span><span class="nn">hearing.capture</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeviceCapture</span><span class="p">,</span> <span class="n">ProcessTapCapture</span><span class="p">,</span> <span class="n">StreamingFileCapture</span>
@@ -464,14 +503,20 @@
 
     <span class="n">stt</span> <span class="o">=</span> <span class="n">get_engine</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="n">model_size</span><span class="o">=</span><span class="n">model</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">path</span><span class="p">:</span>
-        <span class="n">source</span> <span class="o">=</span> <span class="n">StreamingFileCapture</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">block_ms</span><span class="o">=</span><span class="n">block_ms</span><span class="p">,</span> <span class="n">realtime</span><span class="o">=</span><span class="n">realtime</span><span class="p">)</span>
+        <span class="n">source</span> <span class="o">=</span> <span class="n">StreamingFileCapture</span><span class="p">(</span>
+            <span class="n">path</span><span class="p">,</span> <span class="n">block_ms</span><span class="o">=</span><span class="n">block_ms</span><span class="p">,</span> <span class="n">realtime</span><span class="o">=</span><span class="n">realtime</span><span class="p">,</span> <span class="o">**</span><span class="n">sides</span>
+        <span class="p">)</span>
     <span class="k">elif</span> <span class="n">tap_app</span><span class="p">:</span>
         <span class="n">source</span> <span class="o">=</span> <span class="n">ProcessTapCapture</span><span class="p">(</span>
             <span class="n">app</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">tap_app</span> <span class="o">==</span> <span class="s2">"all"</span> <span class="k">else</span> <span class="n">tap_app</span><span class="p">,</span> <span class="n">block_ms</span><span class="o">=</span><span class="n">block_ms</span>
         <span class="p">)</span>
         <span class="nb">print</span><span class="p">(</span><span class="s2">"Listening (Ctrl+C to stop)…"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="n">source</span> <span class="o">=</span> <span class="n">DeviceCapture</span><span class="p">(</span><span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span> <span class="n">block_ms</span><span class="o">=</span><span class="n">block_ms</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">sides</span><span class="p">:</span>  <span class="c1"># open as many channels as the ones named need</span>
+            <span class="n">sides</span><span class="p">[</span><span class="s2">"channels_count"</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">+</span> <span class="nb">max</span><span class="p">(</span>
+                <span class="n">i</span> <span class="k">for</span> <span class="n">side</span> <span class="ow">in</span> <span class="n">sides</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">side</span>
+            <span class="p">)</span>
+        <span class="n">source</span> <span class="o">=</span> <span class="n">DeviceCapture</span><span class="p">(</span><span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span> <span class="n">block_ms</span><span class="o">=</span><span class="n">block_ms</span><span class="p">,</span> <span class="o">**</span><span class="n">sides</span><span class="p">)</span>
         <span class="nb">print</span><span class="p">(</span><span class="s2">"Listening (Ctrl+C to stop)…"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_run</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -648,7 +693,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=9463f84e"></script>
+</div><script src="../../_static/documentation_options.js?v=36140909"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

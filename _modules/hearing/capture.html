@@ -288,13 +288,54 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">hearing.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">Channel</span>
 
 
+<span class="c1">#: ``(mic, system)`` columns of an Aggregate Device of a microphone and BlackHole 2ch.</span>
+<span class="n">AGGREGATE_LAYOUT</span> <span class="o">=</span> <span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+<span class="c1">#: ``(mic, system)`` columns of a file with fewer channels than that.</span>
+<span class="n">STEREO_LAYOUT</span> <span class="o">=</span> <span class="p">((</span><span class="mi">0</span><span class="p">,),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,))</span>
+
+
+<div class="viewcode-block" id="default_layout">
+<a class="viewcode-back" href="../../_autosummary/hearing.capture.html#hearing.capture.default_layout">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">default_layout</span><span class="p">(</span><span class="n">n_channels</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""The ``(mic, system)`` columns assumed for a recording of ``n_channels``.</span>
+
+<span class="sd">    &gt;&gt;&gt; default_layout(2), default_layout(4)</span>
+<span class="sd">    (((0,), (1,)), ((0, 1), (2, 3)))</span>
+<span class="sd">    """</span>
+    <span class="n">aggregate_size</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">len</span><span class="p">,</span> <span class="n">AGGREGATE_LAYOUT</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">AGGREGATE_LAYOUT</span> <span class="k">if</span> <span class="n">n_channels</span> <span class="o">&gt;=</span> <span class="n">aggregate_size</span> <span class="k">else</span> <span class="n">STEREO_LAYOUT</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_the_other_side</span><span class="p">(</span>
+    <span class="n">named</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">default</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">n_channels</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Columns of the side left out: its default ones not ``named``, else all the rest.</span>
+
+<span class="sd">    &gt;&gt;&gt; _the_other_side((1,), (2, 3), 4), _the_other_side((1,), (1,), 2)</span>
+<span class="sd">    ((2, 3), (0,))</span>
+<span class="sd">    """</span>
+    <span class="n">rest</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_channels</span><span class="p">)</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">named</span><span class="p">]</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">rest</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">default</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">rest</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_channels</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="o">*</span><span class="n">named</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Refuse named channels that a multi-channel file does not have."""</span>
+    <span class="n">n_ch</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="mi">1</span>
+    <span class="n">absent</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">i</span> <span class="k">for</span> <span class="n">side</span> <span class="ow">in</span> <span class="n">named</span> <span class="k">if</span> <span class="n">side</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">side</span> <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="n">n_ch</span><span class="p">})</span>
+    <span class="k">if</span> <span class="n">absent</span> <span class="ow">and</span> <span class="n">n_ch</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>  <span class="c1"># a mono file has no sides to name</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"No channel </span><span class="si">{</span><span class="n">absent</span><span class="si">}</span><span class="s2"> in a file of </span><span class="si">{</span><span class="n">n_ch</span><span class="si">}</span><span class="s2"> channels, counted from 0"</span>
+        <span class="p">)</span>
+
+
 <div class="viewcode-block" id="split_channels">
 <a class="viewcode-back" href="../../_autosummary/hearing.capture.html#hearing.capture.split_channels">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">split_channels</span><span class="p">(</span>
     <span class="n">data</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">mic_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,),</span>
-    <span class="n">system_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,),</span>
+    <span class="n">mic_channels</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">system_channels</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Channel</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Split a multi-channel array into per-:class:`Channel` mono arrays.</span>
 
@@ -306,6 +347,8 @@
 <span class="sd">        data: shape ``(n_samples,)`` or ``(n_samples, n_channels)``.</span>
 <span class="sd">        mic_channels: column indices carrying the local microphone.</span>
 <span class="sd">        system_channels: column indices carrying captured system audio.</span>
+<span class="sd">            Both left out come from :func:`default_layout`; one left out is its</span>
+<span class="sd">            default without the channels named for the other.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Mapping from :class:`Channel` to a mono float32 array. Channels whose</span>
@@ -315,6 +358,12 @@
         <span class="k">return</span> <span class="p">{</span><span class="n">Channel</span><span class="o">.</span><span class="n">MIXED</span><span class="p">:</span> <span class="n">to_mono</span><span class="p">(</span><span class="n">data</span><span class="p">)}</span>
 
     <span class="n">n_ch</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">default_mic</span><span class="p">,</span> <span class="n">default_system</span> <span class="o">=</span> <span class="n">default_layout</span><span class="p">(</span><span class="n">n_ch</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">mic_channels</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">named</span> <span class="o">=</span> <span class="p">()</span> <span class="k">if</span> <span class="n">system_channels</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">system_channels</span>
+        <span class="n">mic_channels</span> <span class="o">=</span> <span class="n">_the_other_side</span><span class="p">(</span><span class="n">named</span><span class="p">,</span> <span class="n">default_mic</span><span class="p">,</span> <span class="n">n_ch</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">system_channels</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">system_channels</span> <span class="o">=</span> <span class="n">_the_other_side</span><span class="p">(</span><span class="n">mic_channels</span><span class="p">,</span> <span class="n">default_system</span><span class="p">,</span> <span class="n">n_ch</span><span class="p">)</span>
     <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Channel</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">mic_idx</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">mic_channels</span> <span class="k">if</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="n">n_ch</span><span class="p">]</span>
     <span class="n">sys_idx</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">system_channels</span> <span class="k">if</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="n">n_ch</span><span class="p">]</span>
@@ -348,12 +397,13 @@
 <span class="sd">    """</span>
 
     <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span>
-    <span class="n">mic_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,)</span>
-    <span class="n">system_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)</span>
+    <span class="n">mic_channels</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">system_channels</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">sample_rate</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">init</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="n">STT_SAMPLE_RATE</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_native_sr</span> <span class="o">=</span> <span class="n">load_audio</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
+        <span class="n">_check_channels</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">mic_channels</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">system_channels</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_native_sr</span>
 
 <div class="viewcode-block" id="ChannelSplitFileCapture.channels">
@@ -404,12 +454,13 @@
     <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span>
     <span class="n">block_ms</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">200</span>
     <span class="n">realtime</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
-    <span class="n">mic_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,)</span>
-    <span class="n">system_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)</span>
+    <span class="n">mic_channels</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">system_channels</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">sample_rate</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">init</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="n">STT_SAMPLE_RATE</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">data</span><span class="p">,</span> <span class="n">sr</span> <span class="o">=</span> <span class="n">load_audio</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
+        <span class="n">_check_channels</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">mic_channels</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">system_channels</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sr</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_channels</span> <span class="o">=</span> <span class="n">split_channels</span><span class="p">(</span>
             <span class="n">data</span><span class="p">,</span> <span class="n">mic_channels</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">mic_channels</span><span class="p">,</span> <span class="n">system_channels</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">system_channels</span>
@@ -467,8 +518,8 @@
 
     <span class="n">device</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">block_ms</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">200</span>
-    <span class="n">mic_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-    <span class="n">system_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+    <span class="n">mic_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="n">AGGREGATE_LAYOUT</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">system_channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="n">AGGREGATE_LAYOUT</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
     <span class="n">sample_rate</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">48_000</span>
     <span class="n">channels_count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span>
     <span class="n">stream_factory</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
@@ -630,7 +681,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=9463f84e"></script>
+</div><script src="../../_static/documentation_options.js?v=36140909"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

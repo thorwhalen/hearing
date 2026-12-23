@@ -49,7 +49,7 @@ when none is injected.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### hearing.pipeline.transcribe(source, `*`, engine=None, diarizer=None, agent=None, language=None, split=True, mic_channels=(0,), system_channels=(1,), record=None, record_audio=False)
+### hearing.pipeline.transcribe(source, `*`, engine=None, diarizer=None, agent=None, language=None, split=True, mic_channels=None, system_channels=None, record=None, record_audio=False)
 
 Transcribe an audio source to a [`Transcript`](hearing.types.html.md#hearing.types.Transcript).
 
@@ -67,7 +67,9 @@ file is multi-channel, and the free “me vs them” channel-trick diarizer.
     (batch). Its output is stored under `transcript.meta['insight']`.
   * **language** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – force a language code (e.g. “en”); `None` = auto-detect.
   * **split** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – split mic/system channels when the source is multi-channel.
-  * **system_channels** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – column indices for the channel split.
+  * **system_channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – column indices for the channel split.
+    Default: 0 and 1; in a file of four or more channels, 0-1 and 2-3 (an
+    Aggregate Device of a microphone and BlackHole).
   * **record** – optional `MutableMapping` store (e.g. a dol store) or
     [`MeetingStore`](hearing.storage.html.md#hearing.storage.MeetingStore) to persist the transcript JSON
     (with the agent’s insight) under key `"<source>.transcript.json"`,
