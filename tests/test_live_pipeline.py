@@ -173,3 +173,10 @@ def test_a_failure_is_raised_and_never_hangs(two_turn_stereo, broken, error):
 
     with pytest.raises((RuntimeError, ValueError), match=error):
         asyncio.run(asyncio.wait_for(run(), timeout=10))
+
+
+def test_live_diarizer_false_leaves_segments_unlabelled(two_turn_stereo):
+    source = StreamingFileCapture(two_turn_stereo, block_ms=100)
+    segs = _run_live(source, engine=FakeStreamingSTT(), diarizer=False)
+    assert {s.channel for s in segs} == {Channel.MIC, Channel.SYSTEM}
+    assert {s.speaker for s in segs} == {None}

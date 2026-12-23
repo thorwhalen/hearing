@@ -235,3 +235,64 @@ def test_the_command_line_names_channels(aggregate_file, monkeypatch, capsys, co
     for bad in ("0,1", "left:right", "0:", "0:-1"):
         with pytest.raises(SystemExit, match="MIC:SYSTEM"):
             cli.transcribe(aggregate_file, channels=bad)
+
+
+@pytest.mark.parametrize(
+    "switches,sides",
+    [
+        ([], {"me", "them"}),
+        (["--split", "--diarize"], {"me", "them"}),
+        (["--no-diarize"], {None}),
+        (["--no-split"], {None}),
+    ],
+)
+def test_a_switch_does_what_its_name_says(stereo_file, monkeypatch, capsys, switches, sides):
+    import json
+
+    import hearing.stt
+    from hearing import cli
+
+    monkeypatch.setattr(hearing.stt, "get_engine", lambda *a, **k: FakeSTT())
+    with pytest.raises(SystemExit) as done:
+        cli.main(["transcribe", stereo_file, "--fmt", "json", *switches])
+    assert not done.value.code
+    segments = json.loads(capsys.readouterr().out)
+    assert {s["speaker"] for s in segments} == sides
+    assert len(segments) == (1 if "--no-split" in switches else 2)
+
+
+@pytest.mark.parametrize("switches,split", [(["--split"], True), (["--no-split"], False)])
+def test_summarize_takes_the_same_pair(monkeypatch, switches, split):
+    import hearing.stt
+    from hearing import cli
+
+    seen = {}
+    monkeypatch.setattr(hearing.stt, "get_engine", lambda *a, **k: FakeSTT())
+    monkeypatch.setattr(hearing.pipeline, "summarize", lambda path, **kw: seen.update(kw))
+    with pytest.raises(SystemExit):
+        cli.main(["summarize", "x.wav", "--agent", "extractive", *switches])
+    assert seen["split"] is split
+
+
+def test_no_option_is_on_by_default_without_its_off_switch():
+    """An option that is on by default has a ``--no-`` form, whatever the command."""
+    import argparse
+    import inspect
+
+    import cw
+
+    from hearing import cli
+
+    parsers = []
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(cw, "run", lambda parser, argv: parsers.append(parser))
+        with pytest.raises(SystemExit):
+            cli.main([])
+    (subparsers,) = (
+        a for a in parsers[0]._actions if isinstance(a, argparse._SubParsersAction)
+    )
+    for command in cli._COMMANDS:
+        flags = subparsers.choices[command.__name__]._option_string_actions
+        for param in inspect.signature(command).parameters.values():
+            if param.default is True:
+                assert f"--no-{param.name.replace('_', '-')}" in flags

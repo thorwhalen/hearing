@@ -136,8 +136,8 @@ A two-channel file is read as channel 0 = you, channel 1 = them. A file of four 
 ## 6. Command-line reference
 
 ```bash
-hearing transcribe FILE [--engine whisper|openai] [--model base] [--channels MIC:SYSTEM] [--save DIR] [--out notes.json]
-hearing summarize  FILE [--agent auto|claude|extractive] [--context-dir DIR] [--retriever keyword|embedding] [--web-search] [--channels MIC:SYSTEM]
+hearing transcribe FILE [--engine whisper|openai] [--model base] [--channels MIC:SYSTEM] [--no-split] [--no-diarize] [--save DIR] [--out notes.json]
+hearing summarize  FILE [--agent auto|claude|extractive] [--context-dir DIR] [--retriever keyword|embedding] [--web-search] [--channels MIC:SYSTEM] [--no-split]
 hearing live       FILE [--channels MIC:SYSTEM]   # stream finalized segments as they complete
 hearing serve      [--port 8000]     # the HTTP API the web UI uses
 hearing meetings   DIR [--show ID]   # list/print transcripts saved with --save

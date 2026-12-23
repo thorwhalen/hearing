@@ -7,6 +7,7 @@ script::
 
     hearing transcribe meeting.wav
     hearing transcribe meeting.wav --model small --out notes.json
+    hearing transcribe meeting.wav --no-split          # one mix, no "me" and "them"
     hearing transcribe meeting.wav --engine deepgram   # or openai / mlx / parakeet / whisperx
     hearing summarize meeting.wav            # transcribe + AI meeting notes
     hearing info                             # check what's installed/available
@@ -14,7 +15,9 @@ script::
 
 from __future__ import annotations
 
+import argparse
 import dataclasses
+import inspect
 import json
 import re
 import sys
@@ -70,7 +73,7 @@ def transcribe(
         split: split mic/system channels for multi-channel files (me vs them).
         channels: which channels are you and which the others, as MIC:SYSTEM, e.g.
             "0:1,2". Default: 0:1; in a file of four or more channels, 0,1:2,3.
-        diarize: apply the channel-trick "me vs them" labelling.
+        diarize: label each side "me" or "them" (needs the split).
         out: write to this path (.json -> JSON, else formatted text); else stdout.
         fmt: stdout/text format — "text" or "json".
         save: persist the transcript to this store/folder (keyed by the file stem),
@@ -79,7 +82,6 @@ def transcribe(
     sides = _channel_options(channels)
 
     from hearing import transcribe as _transcribe
-    from hearing.diarize import ChannelTrickDiarizer
     from hearing.storage import MeetingStore
     from hearing.stt import get_engine
 
@@ -89,7 +91,7 @@ def transcribe(
     transcript = _transcribe(
         path,
         engine=stt,
-        diarizer=ChannelTrickDiarizer() if diarize else None,
+        diarizer=None if diarize else False,
         language=language,
         split=split,
         **sides,
@@ -373,6 +375,21 @@ _COMMANDS = [transcribe, summarize, live, serve, meetings, info]
 _CONVENTION = dataclasses.replace(cw.ARGH, naming=cw.BY_NAME_IF_KWONLY)
 
 
+def _switch_pairs(func) -> dict[str, dict]:
+    """``--x`` / ``--no-x`` for each option of ``func`` that is on by default.
+
+    Left alone, such an option becomes one flag that keeps its name and turns it *off*.
+
+    >>> list(_switch_pairs(transcribe))
+    ['split', 'diarize']
+    """
+    return {
+        name: {"action": argparse.BooleanOptionalAction}
+        for name, param in inspect.signature(func).parameters.items()
+        if param.kind is param.KEYWORD_ONLY and param.default is True
+    }
+
+
 def main(argv=None) -> None:
     """Entry point for the ``hearing`` console script.
 
@@ -382,6 +399,7 @@ def main(argv=None) -> None:
     """
     parser = cw.mk_parser(
         _COMMANDS,
+        config={f.__name__: _switch_pairs(f) for f in _COMMANDS},
         convention=_CONVENTION,
         description="hearing — meeting transcription & AI agents",
     )

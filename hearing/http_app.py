@@ -162,7 +162,8 @@ def create_app(
             requests. ``None`` -> the default agent (Claude if available, else the
             offline extractive fallback).
         diarizer: an :class:`~hearing.interfaces.Diarizer` for both transcription
-            endpoints, e.g. ``PyannoteDiarizer()``. ``None`` -> the channel trick.
+            endpoints, e.g. ``PyannoteDiarizer()``. ``None`` -> the channel trick
+            (the payload names a side for every segment, so ``False`` is not for here).
             The stream endpoint hands a diarizer no audio, so an acoustic one labels
             by channel there. A diarizer that names people sends the names to every
             client, and to the agent when a client asks for a summary: with

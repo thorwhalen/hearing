@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Literal, Optional, Sequence, Union
 
 import numpy as np
 
@@ -29,7 +29,7 @@ def transcribe(
     source: str | Path | CaptureSource,
     *,
     engine: Optional[STTEngine] = None,
-    diarizer: Optional[Diarizer] = None,
+    diarizer: Union[Diarizer, Literal[False], None] = None,
     agent: Optional[AgentConsumer] = None,
     language: Optional[str] = None,
     split: bool = True,
@@ -50,6 +50,7 @@ def transcribe(
         diarizer: speaker labeller. ``None`` -> the channel trick is applied
             automatically when channel info is present (mic="me", system="them").
             Inject a ``PyannoteDiarizer`` to separate individual remote speakers.
+            ``False`` -> hearing adds no labels (segments still carry their channel).
         agent: optional ``AgentConsumer`` run over the finished transcript
             (batch). Its output is stored under ``transcript.meta['insight']``.
         language: force a language code (e.g. "en"); ``None`` = auto-detect.
@@ -89,7 +90,7 @@ def transcribe(
     # Default diarization: the free channel trick whenever channels are known.
     if diarizer is None and any(s.channel is not Channel.MIXED for s in segments):
         diarizer = ChannelTrickDiarizer()
-    if diarizer is not None:
+    if diarizer is not None and diarizer is not False:
         # Acoustic diarizers run on the remote side only: hand them the system channel
         # (or the mixed audio when the source was not split).
         diar_audio = channels.get(Channel.SYSTEM, channels.get(Channel.MIXED))
@@ -121,7 +122,7 @@ def transcribe(
     return transcript
 
 
-def _check_diarizer(diarizer: Optional[Diarizer]) -> None:
+def _check_diarizer(diarizer: Union[Diarizer, Literal[False], None]) -> None:
     """Fail on a diarizer's bad configuration before any speech-to-text is spent."""
     getattr(diarizer, "check_config", lambda: None)()
 
@@ -130,7 +131,7 @@ async def live_transcribe(
     *,
     source: CaptureSource,
     engine: Optional[STTEngine] = None,
-    diarizer: Optional[Diarizer] = None,
+    diarizer: Union[Diarizer, Literal[False], None] = None,
     agent: Optional[AgentConsumer] = None,
     audio_queue_max: int = 50,
     segment_queue_max: int = 100,
@@ -146,7 +147,8 @@ async def live_transcribe(
     Each channel is demuxed onto its own bounded queue and driven through
     ``engine.stream_transcribe`` as an independent async task, so a slow agent
     never stalls capture (backpressure) and the channel "me vs them" label rides
-    every segment. Diarization defaults to the free channel trick; the agent's
+    every segment. Diarization defaults to the free channel trick (``diarizer=False``:
+    no labels); the agent's
     ``on_segment`` is fired fire-and-forget; whatever it returns goes to
     ``on_insight(insight, segment)`` (sync or async), and is dropped without one.
     Yields segments as utterances finalize. A failure of the source, the engine or
@@ -193,11 +195,11 @@ async def live_transcribe(
             if not seg.meta.get("final"):  # downstream acts only on finalized turns
                 continue
             seg = seg.with_channel(channel)
-            if diarizer is not None:  # injected code: off the event loop
+            if diarizer is None:
+                seg = next(iter(default_diar.assign_speakers([seg])))
+            elif diarizer is not False:  # injected code: off the event loop
                 async with diarizer_lock:
                     seg = await asyncio.to_thread(_diarize_one, seg)
-            elif channel is not Channel.MIXED:
-                seg = next(iter(default_diar.assign_speakers([seg])))
             if agent is not None:
                 agent_tasks.append(
                     asyncio.create_task(_safe_on_segment(agent, seg, on_insight))
