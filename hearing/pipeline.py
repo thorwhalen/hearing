@@ -153,7 +153,8 @@ async def live_transcribe(
     ``on_insight(insight, segment)`` (sync or async), and is dropped without one.
     Yields segments as utterances finalize. A failure of the source, the engine or
     the diarizer is raised to the consumer (as a ``RuntimeError`` where it cancelled
-    itself). An engine that ends before the audio does ends its channel only.
+    itself). An engine that ends before the audio does ends its channel only; the
+    stream ends with the source.
 
     See the ``hearing-live-pipeline`` skill.
     """
@@ -161,6 +162,7 @@ async def live_transcribe(
     seg_q: asyncio.Queue = asyncio.Queue(maxsize=segment_queue_max)
     chan_queues: dict[Channel, asyncio.Queue] = {}
     ended: set[Channel] = set()  # channels whose engine reads no more audio
+    works: list[asyncio.Future] = []  # what the tasks below run, each in its own task
     stt_tasks: list[asyncio.Task] = []
     agent_tasks: list[asyncio.Task] = []
     sample_rate = int(getattr(source, "sample_rate", 16_000))
@@ -189,13 +191,15 @@ async def live_transcribe(
         # work has its own task to tell a CancelledError it raises itself (reported)
         # from a cancellation of this one (passed on); 3.10 has no Task.cancelling().
         task = asyncio.ensure_future(work)
+        task.add_done_callback(lambda t: t.cancelled() or t.exception())  # retrieved
+        works.append(task)
         try:
             await asyncio.wait({task})
         finally:
             task.cancel()  # nothing to cancel once it is done
         if task.cancelled():
             await seg_q.put(
-                RuntimeError("the live pipeline's source or engine cancelled itself")
+                RuntimeError("the source, the engine or the diarizer cancelled itself")
             )
         elif task.exception() is not None:
             await seg_q.put(task.exception())
@@ -238,9 +242,11 @@ async def live_transcribe(
                 stt_tasks.append(asyncio.create_task(_run_channel(channel, q)))
             if channel not in ended:
                 await q.put(np.asarray(frames))  # backpressure to the source
-        for channel, q in chan_queues.items():
+        for channel, q in chan_queues.items():  # sentinel each channel
             if channel not in ended:
-                await q.put(None)  # sentinel each channel
+                await q.put(None)
+            elif not q.full():  # for a reader the engine may have left behind
+                q.put_nowait(None)
 
     async def _supervisor() -> None:
         await _router()
@@ -256,12 +262,12 @@ async def live_transcribe(
             seg = await seg_q.get()
             if seg is None:
                 break
-            if isinstance(seg, Exception):
+            if isinstance(seg, BaseException):
                 raise seg
             yield seg
     finally:
-        sup.cancel()
-        for t in [*stt_tasks, *agent_tasks]:
+        # The works by themselves too: one step later the router could start a new one.
+        for t in [sup, *works, *stt_tasks, *agent_tasks]:
             t.cancel()
 
 

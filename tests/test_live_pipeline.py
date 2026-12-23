@@ -244,27 +244,82 @@ def test_an_ending_that_is_not_an_error_never_hangs(two_turn_stereo, broken, err
     test_a_failure_is_raised_and_never_hangs(two_turn_stereo, broken, error)
 
 
-def test_a_consumer_that_is_cancelled_or_leaves_ends_everything(two_turn_stereo):
-    """A cancellation from outside is passed on, not reported as the engine's own."""
+class _Stop(BaseException):
+    pass
 
-    async def run(leave):
-        before = asyncio.all_tasks()
+
+class _RaisesStop:
+    async def stream_transcribe(self, frames, *, sample_rate):
+        raise _Stop("not an Exception")
+        yield
+
+
+def test_a_failure_that_is_no_exception_is_raised_not_yielded(two_turn_stereo):
+    async def run():
         source = StreamingFileCapture(two_turn_stereo, block_ms=20)
-        stream = live_transcribe(
-            source=source, engine=_SegmentPerBlock(), segment_queue_max=1
-        )
+        return [s async for s in live_transcribe(source=source, engine=_RaisesStop())]
+
+    with pytest.raises(_Stop):
+        asyncio.run(asyncio.wait_for(run(), timeout=10))
+
+
+class _Endless:
+    """One block of the first channel, then after ``gap`` steps the other, for ever."""
+
+    sample_rate = 16_000
+
+    def __init__(self, gap):
+        self.gap, self.closed = gap, 0
+
+    async def astream(self):
+        try:
+            channel = Channel.MIC
+            while True:
+                yield channel, np.zeros(16, dtype="float32")
+                for _ in range(self.gap):
+                    await asyncio.sleep(0)
+                channel = Channel.SYSTEM
+        finally:
+            self.closed += 1
+
+
+class _CountsStreams(_SegmentPerBlock):
+    open = 0
+
+    async def stream_transcribe(self, frames, *, sample_rate):
+        self.open += 1
+        try:
+            async for seg in super().stream_transcribe(frames, sample_rate=sample_rate):
+                yield seg
+        finally:
+            self.open -= 1
+
+
+@pytest.mark.parametrize("gap", range(8))
+@pytest.mark.parametrize("ending", ["leaves", "is cancelled"])
+def test_nothing_is_left_running_once_the_consumer_is_gone(gap, ending):
+    """Whatever step the other channel starts in; a cancellation is not an error."""
+    source, engine = _Endless(gap), _CountsStreams()
+
+    async def consume():
+        stream = live_transcribe(source=source, engine=engine)
         async for _ in stream:
-            if leave:
+            if ending == "leaves":
                 break
-            await asyncio.sleep(3600)
         await stream.aclose()
+
+    async def run():
+        before = asyncio.all_tasks()
+        consumer = asyncio.ensure_future(consume())
+        if ending == "is cancelled":
+            for _ in range(gap + 2):
+                await asyncio.sleep(0)
+            consumer.cancel()
+        await asyncio.wait({consumer})
+        assert consumer.cancelled() == (ending == "is cancelled")
         for _ in range(10):
             await asyncio.sleep(0)
-        return asyncio.all_tasks() - before
+        assert asyncio.all_tasks() - before == set()
+        assert engine.open == 0
 
-    async def cancelled():
-        with pytest.raises(asyncio.TimeoutError):
-            await asyncio.wait_for(run(leave=False), timeout=0.2)
-
-    assert asyncio.run(asyncio.wait_for(run(leave=True), timeout=10)) == set()
-    asyncio.run(asyncio.wait_for(cancelled(), timeout=10))
+    asyncio.run(asyncio.wait_for(run(), timeout=10))

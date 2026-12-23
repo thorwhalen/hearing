@@ -77,6 +77,8 @@ def test_an_injected_diarizer_needs_no_known_model():
         ([(0, 3, "A"), (3.4, 6.4, "A"), (6.4, 9.6, "B")], "spk_A"),  # 6 s against 3.2
         ([(0, 3, "A"), (3.4, 9.6, "B")], "spk_B"),
         ([(0, 4, "A"), (4, 8, "B")], "spk_A"),  # a tie: the first to talk
+        ([(0, 4, "A"), (1, 4.3, "A"), (4.5, 9.6, "B")], "spk_B"),  # counted once
+        ([(0, 9, "A"), (1, 2, "A"), (3, 8, "A"), (0, 9.5, "B")], "spk_B"),
         ([(9.7, 12, "B"), (20, 90, "A")], "spk_B"),  # none inside: the nearest
         ([(20, 90, "A")], None),
     ],

@@ -251,17 +251,24 @@ class PyannoteDiarizer:
 
 
 def _main_speaker(start: float, end: float, turns) -> Optional[SpeakerLabel]:
-    """Whose turns cover most of ``[start, end]``, summed; None where no turn overlaps it.
+    """Whose turns cover most of ``[start, end]`` together; None where no turn overlaps it.
+
+    Time covered twice by one speaker's turns counts once; a tie goes to the first to talk.
 
     >>> from scribed.diarize import Turn
     >>> _main_speaker(0, 9.6, [Turn(0, 3, "A"), Turn(3.4, 6.4, "A"), Turn(6.4, 9.6, "B")])
     'A'
     """
     talk: dict[SpeakerLabel, float] = {}
-    for turn in turns:
-        overlap = min(end, turn.end) - max(start, turn.start)
-        if overlap > 0:
-            talk[turn.cluster] = talk.get(turn.cluster, 0) + overlap
+    counted: dict[
+        SpeakerLabel, float
+    ] = {}  # up to where each speaker's time is counted
+    for turn in sorted(turns, key=lambda turn: turn.start):
+        speaker, until = turn.cluster, min(end, turn.end)
+        since = max(start, turn.start, counted.get(turn.cluster, start))
+        if until > since:
+            talk[speaker] = talk.get(speaker, 0) + until - since
+            counted[speaker] = until
     return max(talk, key=talk.get, default=None)
 
 
