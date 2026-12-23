@@ -33,8 +33,8 @@ def transcribe(
     agent: Optional[AgentConsumer] = None,
     language: Optional[str] = None,
     split: bool = True,
-    mic_channels: Sequence[int] = (0,),
-    system_channels: Sequence[int] = (1,),
+    mic_channels: Optional[Sequence[int]] = None,
+    system_channels: Optional[Sequence[int]] = None,
     record=None,
     record_audio: bool = False,
 ) -> Transcript:
@@ -55,6 +55,8 @@ def transcribe(
         language: force a language code (e.g. "en"); ``None`` = auto-detect.
         split: split mic/system channels when the source is multi-channel.
         mic_channels / system_channels: column indices for the channel split.
+            Default: 0 and 1; in a file of four or more channels, 0-1 and 2-3 (an
+            Aggregate Device of a microphone and BlackHole).
         record: optional ``MutableMapping`` store (e.g. a dol store) or
             :class:`~hearing.storage.MeetingStore` to persist the transcript JSON
             (with the agent's insight) under key ``"<source>.transcript.json"``,

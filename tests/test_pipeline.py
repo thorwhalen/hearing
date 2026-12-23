@@ -123,3 +123,60 @@ def test_recording_lookup_by_id_and_extension():
         store.recording("m3")
     with pytest.raises(ValueError, match="recordings"):
         MeetingStore({}).recording("m2")
+
+
+@pytest.fixture
+def aggregate_file(tmp_path):
+    """1s of an Aggregate Device: microphone on 0-1, system audio on 2-3."""
+    sr = 16_000
+    four = np.zeros((sr, 4), dtype="float32")
+    four[:, :2] = 0.5
+    four[:, 2:] = 0.1
+    path = tmp_path / "aggregate.wav"
+    soundfile.write(str(path), four, sr)
+    return str(path)
+
+
+def _heard(transcript):
+    return {s.speaker: s.text for s in transcript}
+
+
+def test_a_four_channel_file_is_read_as_the_aggregate_device(aggregate_file):
+    heard = _heard(transcribe(aggregate_file, engine=FakeSTT()))
+    assert heard == {ME: "energy=0.50", THEM: "energy=0.10"}
+
+
+def test_channels_can_be_named(aggregate_file):
+    t = transcribe(aggregate_file, engine=FakeSTT(), mic_channels=(3,))
+    assert _heard(t) == {ME: "energy=0.10", THEM: "energy=0.10"}
+    t = transcribe(
+        aggregate_file, engine=FakeSTT(), mic_channels=(2, 3), system_channels=(0,)
+    )
+    assert _heard(t) == {ME: "energy=0.10", THEM: "energy=0.50"}
+
+
+def test_a_four_channel_file_streams_the_same_way(aggregate_file):
+    from hearing.capture import StreamingFileCapture
+
+    chans = StreamingFileCapture(aggregate_file).channels()
+    assert chans[Channel.MIC].max() == pytest.approx(0.5, abs=1e-3)
+    assert chans[Channel.SYSTEM].max() == pytest.approx(0.1, abs=1e-3)
+
+
+@pytest.mark.parametrize("command", ["transcribe", "summarize"])
+def test_the_command_line_names_channels(aggregate_file, monkeypatch, capsys, command):
+    import hearing.stt
+    from hearing import cli
+
+    monkeypatch.setattr(hearing.stt, "get_engine", lambda *a, **k: FakeSTT())
+    args = [command, aggregate_file, "--channels", "2,3:0"]
+    if command == "summarize":
+        args += ["--agent", "extractive"]
+    with pytest.raises(SystemExit) as done:
+        cli.main(args)
+    assert not done.value.code
+    assert "energy=0.50" in capsys.readouterr().out
+
+    for bad in ("0,1", "left:right", "0:", "0:-1"):
+        with pytest.raises(SystemExit, match="MIC:SYSTEM"):
+            cli.transcribe(aggregate_file, channels=bad)

@@ -34,11 +34,27 @@ from scribed.audio import (  # noqa: F401
 from hearing.types import Channel
 
 
+#: ``(mic, system)`` columns of an Aggregate Device of a microphone and BlackHole 2ch.
+AGGREGATE_LAYOUT = ((0, 1), (2, 3))
+#: ``(mic, system)`` columns of a file with fewer channels than that.
+STEREO_LAYOUT = ((0,), (1,))
+
+
+def default_layout(n_channels: int) -> tuple[Sequence[int], Sequence[int]]:
+    """The ``(mic, system)`` columns assumed for a recording of ``n_channels``.
+
+    >>> default_layout(2), default_layout(4)
+    (((0,), (1,)), ((0, 1), (2, 3)))
+    """
+    aggregate_size = sum(map(len, AGGREGATE_LAYOUT))
+    return AGGREGATE_LAYOUT if n_channels >= aggregate_size else STEREO_LAYOUT
+
+
 def split_channels(
     data: np.ndarray,
     *,
-    mic_channels: Sequence[int] = (0,),
-    system_channels: Sequence[int] = (1,),
+    mic_channels: Optional[Sequence[int]] = None,
+    system_channels: Optional[Sequence[int]] = None,
 ) -> dict[Channel, np.ndarray]:
     """Split a multi-channel array into per-:class:`Channel` mono arrays.
 
@@ -50,6 +66,7 @@ def split_channels(
         data: shape ``(n_samples,)`` or ``(n_samples, n_channels)``.
         mic_channels: column indices carrying the local microphone.
         system_channels: column indices carrying captured system audio.
+            Either one left out comes from :func:`default_layout`.
 
     Returns:
         Mapping from :class:`Channel` to a mono float32 array. Channels whose
@@ -59,6 +76,9 @@ def split_channels(
         return {Channel.MIXED: to_mono(data)}
 
     n_ch = data.shape[1]
+    default_mic, default_system = default_layout(n_ch)
+    mic_channels = default_mic if mic_channels is None else mic_channels
+    system_channels = default_system if system_channels is None else system_channels
     out: dict[Channel, np.ndarray] = {}
     mic_idx = [i for i in mic_channels if 0 <= i < n_ch]
     sys_idx = [i for i in system_channels if 0 <= i < n_ch]
@@ -89,8 +109,8 @@ class ChannelSplitFileCapture:
     """
 
     path: str | Path
-    mic_channels: Sequence[int] = (0,)
-    system_channels: Sequence[int] = (1,)
+    mic_channels: Optional[Sequence[int]] = None
+    system_channels: Optional[Sequence[int]] = None
     sample_rate: int = field(init=False, default=STT_SAMPLE_RATE)
 
     def __post_init__(self) -> None:
@@ -133,8 +153,8 @@ class StreamingFileCapture:
     path: str | Path
     block_ms: int = 200
     realtime: bool = False
-    mic_channels: Sequence[int] = (0,)
-    system_channels: Sequence[int] = (1,)
+    mic_channels: Optional[Sequence[int]] = None
+    system_channels: Optional[Sequence[int]] = None
     sample_rate: int = field(init=False, default=STT_SAMPLE_RATE)
 
     def __post_init__(self) -> None:
@@ -184,8 +204,8 @@ class DeviceCapture:
 
     device: Optional[int | str] = None
     block_ms: int = 200
-    mic_channels: Sequence[int] = (0, 1)
-    system_channels: Sequence[int] = (2, 3)
+    mic_channels: Sequence[int] = AGGREGATE_LAYOUT[0]
+    system_channels: Sequence[int] = AGGREGATE_LAYOUT[1]
     sample_rate: int = 48_000
     channels_count: int = 4
     stream_factory: Optional[Callable] = None

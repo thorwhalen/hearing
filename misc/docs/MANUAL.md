@@ -129,6 +129,8 @@ record at the OS level and feed `hearing` a multi-channel file:
 `hearing` splits the channels and labels **me** vs **them** automatically — no
 diarization model needed for "is it me?".
 
+A two-channel file is read as channel 0 = you, channel 1 = them. A file of four or more channels is read as that Aggregate Device records it: channels 0-1 = you, 2-3 = them. For another layout, name the channels: `--channels 0:1,2` (a one-channel microphone followed by BlackHole).
+
 ---
 
 ## 6. Command-line reference
