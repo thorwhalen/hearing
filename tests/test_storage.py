@@ -69,6 +69,25 @@ def test_a_store_makes_its_folder(tmp_path, monkeypatch, with_dol):
     assert MeetingStore(folder).load("m1").text == "hello hi there"
 
 
+def test_a_store_in_the_home_folder(tmp_path, monkeypatch):
+    for variable in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(variable, str(tmp_path / "home"))
+    monkeypatch.chdir(tmp_path)
+    MeetingStore("~/meetings", recordings="~/audio").save("m1", _meeting())
+    assert (tmp_path / "home" / "meetings" / "m1.transcript.json").is_file()
+    assert (tmp_path / "home" / "audio").is_dir()
+    assert not (tmp_path / "~").exists()
+
+
+def test_listing_meetings_does_not_make_the_folder(tmp_path):
+    from hearing import cli
+
+    with pytest.raises(SystemExit, match="No folder"):
+        cli.meetings(str(tmp_path / "typo"))
+    assert not (tmp_path / "typo").exists()
+    assert cli.meetings(str(tmp_path)) == "(no meetings stored)"
+
+
 def test_transcribe_save_checks_the_folder_before_transcribing(tmp_path, monkeypatch):
     import hearing
     import hearing.stt

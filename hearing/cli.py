@@ -58,9 +58,9 @@ def transcribe(
     from hearing.storage import MeetingStore
     from hearing.stt import get_engine
 
-    # Opened first: a folder that cannot be used fails before the long part.
-    store = MeetingStore(save) if save else None
     stt = get_engine(engine, model_size=model)
+    # Opened first: a folder that cannot be made fails before the long part.
+    store = MeetingStore(save) if save else None
     transcript = _transcribe(
         path,
         engine=stt,
@@ -156,6 +156,8 @@ def meetings(store: str, *, show: Optional[str] = None) -> str:
     """
     from hearing.storage import MeetingStore
 
+    if not Path(store).expanduser().is_dir():  # reading must not make it
+        raise SystemExit(f"No folder {store}")
     ms = MeetingStore(store)
     if show:
         return ms.load(show).formatted()
