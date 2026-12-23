@@ -416,7 +416,7 @@ class _WaitsForItsFeeder:
         try:
             while True:
                 await sent.get()
-                yield TranscriptSegment(0.0, 1.0, "w", meta={"final": True})
+                yield TranscriptSegment("w", TimeSpan(0, 1), meta={"final": True})
         finally:
             await asyncio.wait({feeder})
             self.closed += 1
