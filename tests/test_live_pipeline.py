@@ -6,6 +6,7 @@ dispatch. A real-whisper live run lives in ``test_integration_say_whisper.py``.
 """
 
 import asyncio
+import contextlib
 
 import numpy as np
 import pytest
@@ -321,5 +322,78 @@ def test_nothing_is_left_running_once_the_consumer_is_gone(gap, ending):
             await asyncio.sleep(0)
         assert asyncio.all_tasks() - before == set()
         assert engine.open == 0
+
+    asyncio.run(asyncio.wait_for(run(), timeout=10))
+
+
+class _ClosesSlowly(_CountsStreams):
+    closed = 0
+
+    async def stream_transcribe(self, frames, *, sample_rate):
+        try:
+            async for seg in super().stream_transcribe(frames, sample_rate=sample_rate):
+                yield seg
+        finally:
+            await asyncio.sleep(0.01)  # say, a connection's last words
+            self.closed += 1
+
+
+@pytest.mark.parametrize("ending", ["leaves", "is cancelled"])
+def test_an_engine_may_finish_closing_once_the_consumer_is_gone(ending):
+    engine = _ClosesSlowly()
+
+    async def consume():
+        async with contextlib.aclosing(
+            live_transcribe(source=_Endless(1), engine=engine)
+        ) as stream:
+            async for _ in stream:
+                if engine.open == 2 and ending == "leaves":
+                    break
+                await asyncio.sleep(0)
+
+    async def run():
+        consumer = asyncio.ensure_future(consume())
+        await asyncio.wait({consumer}, timeout=0.05)
+        consumer.cancel()  # nothing, where it left by itself
+        await asyncio.wait({consumer})
+        await asyncio.sleep(0.05)
+        assert engine.closed == 2  # one for each channel
+
+    asyncio.run(asyncio.wait_for(run(), timeout=10))
+
+
+class _LeavesAReader:
+    """Reads its audio in a task of its own, and returns after ``steps`` steps."""
+
+    def __init__(self, steps):
+        self.steps, self.readers = steps, []
+
+    async def stream_transcribe(self, frames, *, sample_rate):
+        async def read():
+            async for _ in frames:
+                pass
+
+        self.readers.append(asyncio.ensure_future(read()))
+        for _ in range(self.steps):
+            await asyncio.sleep(0)
+        return
+        yield
+
+
+@pytest.mark.parametrize("steps", range(12))
+@pytest.mark.parametrize("queue_max", [1, 2, 64])
+def test_a_reader_left_behind_by_an_engine_still_gets_the_end(
+    two_turn_stereo, steps, queue_max
+):
+    engine = _LeavesAReader(steps)
+
+    async def run():
+        source = StreamingFileCapture(two_turn_stereo, block_ms=1000)
+        async for _ in live_transcribe(
+            source=source, engine=engine, audio_queue_max=queue_max
+        ):
+            pass
+        assert len(engine.readers) == 2
+        await asyncio.wait_for(asyncio.gather(*engine.readers), timeout=2)
 
     asyncio.run(asyncio.wait_for(run(), timeout=10))

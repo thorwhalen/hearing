@@ -179,6 +179,12 @@ async def live_transcribe(
         (labelled,) = ChannelTrickDiarizer().assign_speakers([labelled])
         return labelled
 
+    def _emptied(q: asyncio.Queue):
+        last = ...  # nothing was in it
+        while not q.empty():
+            last = q.get_nowait()
+        return last
+
     async def _channel_frames(q: asyncio.Queue):
         while True:
             blk = await q.get()
@@ -193,10 +199,9 @@ async def live_transcribe(
         task = asyncio.ensure_future(work)
         task.add_done_callback(lambda t: t.cancelled() or t.exception())  # retrieved
         works.append(task)
-        try:
-            await asyncio.wait({task})
-        finally:
-            task.cancel()  # nothing to cancel once it is done
+        await asyncio.wait(
+            {task}
+        )  # whoever cancels this one cancels ``task`` too, once
         if task.cancelled():
             await seg_q.put(
                 RuntimeError("the source, the engine or the diarizer cancelled itself")
@@ -211,8 +216,11 @@ async def live_transcribe(
             # The engine may have ended before the audio: free the router if it waits on
             # a full queue, and have it skip this channel from now on.
             ended.add(channel)
-            while not q.empty():
-                q.get_nowait()
+            last = _emptied(q)
+            if (
+                last is None
+            ):  # the end of the channel: a reader left behind waits for it
+                q.put_nowait(None)
 
     async def _stt_for_channel(channel: Channel, q: asyncio.Queue) -> None:
         default_diar = ChannelTrickDiarizer()
@@ -245,7 +253,8 @@ async def live_transcribe(
         for channel, q in chan_queues.items():  # sentinel each channel
             if channel not in ended:
                 await q.put(None)
-            elif not q.full():  # for a reader the engine may have left behind
+            else:  # for a reader the engine may have left behind
+                _emptied(q)
                 q.put_nowait(None)
 
     async def _supervisor() -> None:
@@ -266,7 +275,8 @@ async def live_transcribe(
                 raise seg
             yield seg
     finally:
-        # The works by themselves too: one step later the router could start a new one.
+        # The works by themselves: one step later the router could start a new one, and a
+        # second cancellation would cut short what an engine does to close.
         for t in [sup, *works, *stt_tasks, *agent_tasks]:
             t.cancel()
 
