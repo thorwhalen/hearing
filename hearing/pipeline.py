@@ -70,6 +70,7 @@ def transcribe(
     """
     if record_audio:
         _check_can_record_audio(source, record)
+    _check_diarizer(diarizer)
     engine = engine or _default_engine()
     channels, native_sr = _source_channels(
         source, split=split, mic_channels=mic_channels, system_channels=system_channels
@@ -93,6 +94,8 @@ def transcribe(
         segments = list(
             diarizer.assign_speakers(segments, audio=diar_audio, sample_rate=native_sr)
         )
+        # What the diarizer left unlabelled still has a side ("me" or "them").
+        segments = list(ChannelTrickDiarizer().assign_speakers(segments))
 
     transcript = Transcript(
         tuple(segments),
@@ -114,6 +117,11 @@ def transcribe(
         record.save_recording(path.name, path.read_bytes(), ext=path.suffix)
 
     return transcript
+
+
+def _check_diarizer(diarizer: Optional[Diarizer]) -> None:
+    """Fail on a diarizer's bad configuration before any speech-to-text is spent."""
+    getattr(diarizer, "check_config", lambda: None)()
 
 
 async def live_transcribe(
@@ -144,6 +152,7 @@ async def live_transcribe(
 
     See the ``hearing-live-pipeline`` skill.
     """
+    _check_diarizer(diarizer)
     engine = engine or _default_engine()
     seg_q: asyncio.Queue = asyncio.Queue(maxsize=segment_queue_max)
     chan_queues: dict[Channel, asyncio.Queue] = {}
@@ -157,6 +166,7 @@ async def live_transcribe(
         # Unpacked, not next(): a StopIteration cannot cross back from the thread
         # (before Python 3.12.x the await never completes).
         (labelled,) = diarizer.assign_speakers([seg], sample_rate=sample_rate)
+        (labelled,) = ChannelTrickDiarizer().assign_speakers([labelled])
         return labelled
 
     async def _channel_frames(q: asyncio.Queue):

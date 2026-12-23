@@ -99,8 +99,8 @@ class PyannoteDiarizer:
     ``identify`` names the voices it recognises (off by default): scribed's
     ``(wav_path, turns) -> {cluster: {"label", ...}}``, or a ``"module:factory"``
     reference such as ``"voxy.voiceprints:identifier"``. A matched cluster's segments
-    carry the person's name, the others stay ``spk_*`` (as does a name equal to
-    "me", ``me_label``, "them" or a ``spk_`` label). Needs ``pip install 'voxy[who]'`` for
+    carry the person's name, the others stay ``spk_*`` (as does a name that reads,
+    whatever its case, as "me", ``me_label``, "them", a channel or a ``spk_`` label). Needs ``pip install 'voxy[who]'`` for
     voxy's. Names then go wherever the transcript does (a cloud agent included). An
     ``identify`` that raises fails the call. It cannot be combined with ``pipeline``.
     """
@@ -114,11 +114,23 @@ class PyannoteDiarizer:
     identify: Any = None
     nearest_s: Optional[float] = None  # None: scribed's default (one second)
 
+    def check_config(self) -> None:
+        """Raise on options that cannot work (``transcribe`` asks before it starts)."""
+        if self.identify is None:
+            return
+        if self.pipeline is not None:
+            raise ValueError("identify needs scribed's runner, not pipeline=")
+        if isinstance(self.identify, str):
+            try:
+                from scribed.diarize import resolve_identify
+            except ImportError:  # the call says how to install it
+                return
+            resolve_identify(self.identify)
+
     def _turns(self, audio: np.ndarray, sample_rate: int) -> list[tuple[int, int, str]]:
         """``(start_ms, end_ms, label)`` turns of ``audio``, from the pipeline in use."""
+        self.check_config()
         if self.pipeline is not None:
-            if self.identify is not None:
-                raise ValueError("identify needs scribed's runner, not pipeline=")
             diarization = self.pipeline(
                 {"waveform": _as_torch(audio), "sample_rate": sample_rate}
             )
@@ -172,14 +184,19 @@ class PyannoteDiarizer:
     def _speaker(self, cluster: str, names: dict, *, clusters: set) -> str:
         """The enrolled name, else ``spk_*``; a name that would read as another speaker is not used."""
         name = (names.get(cluster) or {}).get("label")
-        # With no prefix, the labels that stand for unnamed speakers are the clusters.
-        reads_as_cluster = bool(name) and (
-            name.startswith(self.speaker_prefix)
-            if self.speaker_prefix
-            else name in clusters
+        own = f"{self.speaker_prefix}{cluster}"
+        if not name:
+            return own
+        key = name.strip().casefold()
+        reserved = {ME, self.me_label, THEM, *(c.value for c in Channel)}
+        # A prefix ending in "_" (the default "spk_") is reserved whole; any other
+        # one only as the labels of this recording's clusters, so "S" leaves "Sam".
+        prefix = self.speaker_prefix.casefold()
+        reads_as_cluster = key in {f"{prefix}{c.casefold()}" for c in clusters} or (
+            prefix.endswith("_") and key.startswith(prefix)
         )
-        if not name or name in (ME, self.me_label, THEM) or reads_as_cluster:
-            return f"{self.speaker_prefix}{cluster}"
+        if reads_as_cluster or key in {r.casefold() for r in reserved}:
+            return own
         return name
 
     def assign_speakers(
