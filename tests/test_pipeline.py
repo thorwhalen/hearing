@@ -276,11 +276,23 @@ def test_summarize_takes_the_same_pair(monkeypatch, switches, split):
 
 def test_no_option_is_on_by_default_without_its_off_switch():
     """An option that is on by default has a ``--no-`` form, whatever the command."""
+    import argparse
     import inspect
+
+    import cw
 
     from hearing import cli
 
+    parsers = []
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(cw, "run", lambda parser, argv: parsers.append(parser))
+        with pytest.raises(SystemExit):
+            cli.main([])
+    (subparsers,) = (
+        a for a in parsers[0]._actions if isinstance(a, argparse._SubParsersAction)
+    )
     for command in cli._COMMANDS:
-        params = inspect.signature(command).parameters.values()
-        on = {p.name for p in params if p.default is True}
-        assert set(cli._switch_pairs(command)) == on
+        flags = subparsers.choices[command.__name__]._option_string_actions
+        for param in inspect.signature(command).parameters.values():
+            if param.default is True:
+                assert f"--no-{param.name.replace('_', '-')}" in flags

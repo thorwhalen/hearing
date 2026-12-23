@@ -50,7 +50,7 @@ def transcribe(
         diarizer: speaker labeller. ``None`` -> the channel trick is applied
             automatically when channel info is present (mic="me", system="them").
             Inject a ``PyannoteDiarizer`` to separate individual remote speakers.
-            ``False`` -> no labelling at all (segments still carry their channel).
+            ``False`` -> hearing adds no labels (segments still carry their channel).
         agent: optional ``AgentConsumer`` run over the finished transcript
             (batch). Its output is stored under ``transcript.meta['insight']``.
         language: force a language code (e.g. "en"); ``None`` = auto-detect.
