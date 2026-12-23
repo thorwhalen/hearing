@@ -127,6 +127,7 @@ def get_store(path: Optional[Union[str, Path]] = None) -> MutableMapping:
     try:
         from dol import TextFiles
 
+        Path(path).mkdir(parents=True, exist_ok=True)
         return TextFiles(str(path))
     except Exception:  # dol absent or incompatible — fall back to the local store
         return _FileTextStore(path)

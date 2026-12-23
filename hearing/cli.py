@@ -55,8 +55,11 @@ def transcribe(
     """
     from hearing import transcribe as _transcribe
     from hearing.diarize import ChannelTrickDiarizer
+    from hearing.storage import MeetingStore
     from hearing.stt import get_engine
 
+    # Opened first: a folder that cannot be used fails before the long part.
+    store = MeetingStore(save) if save else None
     stt = get_engine(engine, model_size=model)
     transcript = _transcribe(
         path,
@@ -66,10 +69,8 @@ def transcribe(
         split=split,
     )
 
-    if save:
-        from hearing.storage import MeetingStore
-
-        key = MeetingStore(save).save(Path(path).stem, transcript)
+    if store is not None:
+        key = store.save(Path(path).stem, transcript)
         print(f"saved transcript as {key} in {save}", file=sys.stderr)
 
     if out:

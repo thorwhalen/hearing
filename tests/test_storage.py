@@ -1,5 +1,9 @@
 """Tests for transcript persistence (MeetingStore + JSON round-trip)."""
 
+import sys
+
+import pytest
+
 from hearing.storage import (
     MeetingStore,
     get_store,
@@ -51,3 +55,40 @@ def test_meeting_store_filesystem_fallback(tmp_path):
 
 def test_get_store_none_is_dict():
     assert get_store(None) == {}
+
+
+@pytest.mark.parametrize("with_dol", [True, False])
+def test_a_store_makes_its_folder(tmp_path, monkeypatch, with_dol):
+    if with_dol:
+        pytest.importorskip("dol")
+    else:
+        monkeypatch.setitem(sys.modules, "dol", None)
+    folder = tmp_path / "new" / "meetings"
+    MeetingStore(folder).save("m1", _meeting())
+    assert [p.name for p in folder.iterdir()] == ["m1.transcript.json"]
+    assert MeetingStore(folder).load("m1").text == "hello hi there"
+
+
+def test_transcribe_save_checks_the_folder_before_transcribing(tmp_path, monkeypatch):
+    import hearing
+    import hearing.stt
+    from hearing import cli
+
+    calls = []
+
+    def fake_transcribe(path, **options):
+        calls.append(path)
+        return _meeting()
+
+    monkeypatch.setattr(hearing.stt, "get_engine", lambda *a, **k: None)
+    monkeypatch.setattr(hearing, "transcribe", fake_transcribe)
+
+    folder = tmp_path / "meetings"
+    assert "hi there" in cli.transcribe("m1.wav", save=str(folder))
+    assert (folder / "m1.transcript.json").is_file()
+
+    taken = tmp_path / "taken"
+    taken.write_text("a file, not a folder")
+    with pytest.raises(OSError):
+        cli.transcribe("m1.wav", save=str(taken))
+    assert calls == ["m1.wav"]  # the second one never started
