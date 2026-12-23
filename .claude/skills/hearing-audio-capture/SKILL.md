@@ -31,11 +31,11 @@ class CaptureSource(Protocol):
     def astream(self) -> AsyncIterator[tuple[Channel, "Any"]]: ...  # live / async
 ```
 
-The batch implementation is `ChannelSplitFileCapture` (in `hearing/capture.py`), with channel-handling helpers `load_audio`, `to_mono`, `resample`, `to_mono_16k`, `split_channels(data, *, mic_channels=(0,), system_channels=(1,)) -> dict[Channel, ndarray]`, and `rms_energy`.
+The batch implementation is `ChannelSplitFileCapture` (in `hearing/capture.py`), with channel-handling helpers `load_audio`, `to_mono`, `resample`, `to_mono_16k`, `split_channels(data, *, mic_channels=None, system_channels=None) -> dict[Channel, ndarray]` (columns counted from 0; left out, 0 and 1, or 0-1 and 2-3 for four or more channels), and `rms_energy`.
 
 ## THE KEY INSIGHT — keep mic and system on SEPARATE channels
 
-Do **not** mix mic and system audio into one mono stream. If the mic is on channels 1–2 and system audio on channels 3–4, then **which channel has energy tells you who is speaking**: mic-energy ⇒ *you* ("Me"), system-energy ⇒ *the others* ("Them"). This channel split is a cheap, deterministic first-pass speaker separation — Meetily ships exactly this as dual-VAD "Me"/"Them" labeling [GD]. Hand the per-channel signal off to [[hearing-diarization]], which refines "Them" into individual speakers and uses the channel label as a strong prior. **Never collapse the channels before diarization has seen them.**
+Do **not** mix mic and system audio into one mono stream. If the mic is on channels 0–1 and system audio on channels 2–3 (counted from 0, as `--channels` does; Audio MIDI Setup counts from 1), then **which channel has energy tells you who is speaking**: mic-energy ⇒ *you* ("Me"), system-energy ⇒ *the others* ("Them"). This channel split is a cheap, deterministic first-pass speaker separation — Meetily ships exactly this as dual-VAD "Me"/"Them" labeling [GD]. Hand the per-channel signal off to [[hearing-diarization]], which refines "Them" into individual speakers and uses the channel label as a strong prior. **Never collapse the channels before diarization has seen them.**
 
 ## Decision table — which capture approach
 

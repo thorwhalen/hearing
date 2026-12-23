@@ -34,11 +34,49 @@ from scribed.audio import (  # noqa: F401
 from hearing.types import Channel
 
 
+#: ``(mic, system)`` columns of an Aggregate Device of a microphone and BlackHole 2ch.
+AGGREGATE_LAYOUT = ((0, 1), (2, 3))
+#: ``(mic, system)`` columns of a file with fewer channels than that.
+STEREO_LAYOUT = ((0,), (1,))
+
+
+def default_layout(n_channels: int) -> tuple[Sequence[int], Sequence[int]]:
+    """The ``(mic, system)`` columns assumed for a recording of ``n_channels``.
+
+    >>> default_layout(2), default_layout(4)
+    (((0,), (1,)), ((0, 1), (2, 3)))
+    """
+    aggregate_size = sum(map(len, AGGREGATE_LAYOUT))
+    return AGGREGATE_LAYOUT if n_channels >= aggregate_size else STEREO_LAYOUT
+
+
+def _the_other_side(
+    named: Sequence[int], default: Sequence[int], n_channels: int
+) -> tuple[int, ...]:
+    """Columns of the side left out: its default ones not ``named``, else all the rest.
+
+    >>> _the_other_side((1,), (2, 3), 4), _the_other_side((1,), (1,), 2)
+    ((2, 3), (0,))
+    """
+    rest = [i for i in range(n_channels) if i not in named]
+    return tuple(i for i in rest if i in default) or tuple(rest)
+
+
+def _check_channels(data: np.ndarray, *named: Optional[Sequence[int]]) -> None:
+    """Refuse named channels that a multi-channel file does not have."""
+    n_ch = data.shape[1] if data.ndim > 1 else 1
+    absent = sorted({i for side in named if side is not None for i in side if not 0 <= i < n_ch})
+    if absent and n_ch > 1:  # a mono file has no sides to name
+        raise ValueError(
+            f"No channel {absent} in a file of {n_ch} channels, counted from 0"
+        )
+
+
 def split_channels(
     data: np.ndarray,
     *,
-    mic_channels: Sequence[int] = (0,),
-    system_channels: Sequence[int] = (1,),
+    mic_channels: Optional[Sequence[int]] = None,
+    system_channels: Optional[Sequence[int]] = None,
 ) -> dict[Channel, np.ndarray]:
     """Split a multi-channel array into per-:class:`Channel` mono arrays.
 
@@ -50,6 +88,8 @@ def split_channels(
         data: shape ``(n_samples,)`` or ``(n_samples, n_channels)``.
         mic_channels: column indices carrying the local microphone.
         system_channels: column indices carrying captured system audio.
+            Both left out come from :func:`default_layout`; one left out is its
+            default without the channels named for the other.
 
     Returns:
         Mapping from :class:`Channel` to a mono float32 array. Channels whose
@@ -59,6 +99,12 @@ def split_channels(
         return {Channel.MIXED: to_mono(data)}
 
     n_ch = data.shape[1]
+    default_mic, default_system = default_layout(n_ch)
+    if mic_channels is None:
+        named = () if system_channels is None else system_channels
+        mic_channels = _the_other_side(named, default_mic, n_ch)
+    if system_channels is None:
+        system_channels = _the_other_side(mic_channels, default_system, n_ch)
     out: dict[Channel, np.ndarray] = {}
     mic_idx = [i for i in mic_channels if 0 <= i < n_ch]
     sys_idx = [i for i in system_channels if 0 <= i < n_ch]
@@ -89,12 +135,13 @@ class ChannelSplitFileCapture:
     """
 
     path: str | Path
-    mic_channels: Sequence[int] = (0,)
-    system_channels: Sequence[int] = (1,)
+    mic_channels: Optional[Sequence[int]] = None
+    system_channels: Optional[Sequence[int]] = None
     sample_rate: int = field(init=False, default=STT_SAMPLE_RATE)
 
     def __post_init__(self) -> None:
         self._data, self._native_sr = load_audio(self.path)
+        _check_channels(self._data, self.mic_channels, self.system_channels)
         self.sample_rate = self._native_sr
 
     def channels(self) -> dict[Channel, np.ndarray]:
@@ -133,12 +180,13 @@ class StreamingFileCapture:
     path: str | Path
     block_ms: int = 200
     realtime: bool = False
-    mic_channels: Sequence[int] = (0,)
-    system_channels: Sequence[int] = (1,)
+    mic_channels: Optional[Sequence[int]] = None
+    system_channels: Optional[Sequence[int]] = None
     sample_rate: int = field(init=False, default=STT_SAMPLE_RATE)
 
     def __post_init__(self) -> None:
         data, sr = load_audio(self.path)
+        _check_channels(data, self.mic_channels, self.system_channels)
         self.sample_rate = sr
         self._channels = split_channels(
             data, mic_channels=self.mic_channels, system_channels=self.system_channels
@@ -184,8 +232,8 @@ class DeviceCapture:
 
     device: Optional[int | str] = None
     block_ms: int = 200
-    mic_channels: Sequence[int] = (0, 1)
-    system_channels: Sequence[int] = (2, 3)
+    mic_channels: Sequence[int] = AGGREGATE_LAYOUT[0]
+    system_channels: Sequence[int] = AGGREGATE_LAYOUT[1]
     sample_rate: int = 48_000
     channels_count: int = 4
     stream_factory: Optional[Callable] = None

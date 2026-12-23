@@ -129,14 +129,16 @@ record at the OS level and feed `hearing` a multi-channel file:
 `hearing` splits the channels and labels **me** vs **them** automatically — no
 diarization model needed for "is it me?".
 
+A two-channel file is read as channel 0 = you, channel 1 = them. A file of four or more channels is read as that Aggregate Device records it: channels 0-1 = you, 2-3 = them. For another layout, name the channels, counted from 0: `--channels 0:1,2` (a one-channel microphone followed by BlackHole).
+
 ---
 
 ## 6. Command-line reference
 
 ```bash
-hearing transcribe FILE [--engine whisper|openai] [--model base] [--save DIR] [--out notes.json]
-hearing summarize  FILE [--agent auto|claude|extractive] [--context-dir DIR] [--retriever keyword|embedding] [--web-search]
-hearing live       FILE              # stream finalized segments as they complete
+hearing transcribe FILE [--engine whisper|openai] [--model base] [--channels MIC:SYSTEM] [--save DIR] [--out notes.json]
+hearing summarize  FILE [--agent auto|claude|extractive] [--context-dir DIR] [--retriever keyword|embedding] [--web-search] [--channels MIC:SYSTEM]
+hearing live       FILE [--channels MIC:SYSTEM]   # stream finalized segments as they complete
 hearing serve      [--port 8000]     # the HTTP API the web UI uses
 hearing meetings   DIR [--show ID]   # list/print transcripts saved with --save
 hearing info                         # what's installed / available

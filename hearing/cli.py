@@ -16,11 +16,31 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Optional
 
 import cw
+
+
+def _channel_options(text: Optional[str]) -> dict[str, tuple[int, ...]]:
+    """A ``--channels MIC:SYSTEM`` value as the pipeline's channel options.
+
+    >>> _channel_options("0:1,2")
+    {'mic_channels': (0,), 'system_channels': (1, 2)}
+    >>> _channel_options(None)
+    {}
+    """
+    if text is None:
+        return {}
+    if not re.fullmatch(r"\d+(,\d+)*:\d+(,\d+)*", text):
+        raise SystemExit(
+            "Channels are MIC:SYSTEM, numbers from 0 with commas between them, "
+            f"such as 0:1 or 0,1:2,3; got {text!r}"
+        )
+    mic, system = (tuple(map(int, side.split(","))) for side in text.split(":"))
+    return {"mic_channels": mic, "system_channels": system}
 
 
 def transcribe(
@@ -30,6 +50,7 @@ def transcribe(
     model: Optional[str] = None,
     language: Optional[str] = None,
     split: bool = True,
+    channels: Optional[str] = None,
     diarize: bool = True,
     out: Optional[str] = None,
     fmt: str = "text",
@@ -47,12 +68,16 @@ def transcribe(
             "nova-3"); omit for the engine's default.
         language: force a language code (e.g. "en"); omit to auto-detect.
         split: split mic/system channels for multi-channel files (me vs them).
+        channels: which channels are you and which the others, as MIC:SYSTEM, e.g.
+            "0:1,2". Default: 0:1; in a file of four or more channels, 0,1:2,3.
         diarize: apply the channel-trick "me vs them" labelling.
         out: write to this path (.json -> JSON, else formatted text); else stdout.
         fmt: stdout/text format — "text" or "json".
         save: persist the transcript to this store/folder (keyed by the file stem),
             so post-meeting agents can load the full transcript later.
     """
+    sides = _channel_options(channels)
+
     from hearing import transcribe as _transcribe
     from hearing.diarize import ChannelTrickDiarizer
     from hearing.storage import MeetingStore
@@ -67,6 +92,7 @@ def transcribe(
         diarizer=ChannelTrickDiarizer() if diarize else None,
         language=language,
         split=split,
+        **sides,
     )
 
     if store is not None:
@@ -99,6 +125,7 @@ def summarize(
     engine: str = "whisper",
     transcribe_model: Optional[str] = None,
     split: bool = True,
+    channels: Optional[str] = None,
 ) -> Optional[str]:
     """Transcribe a meeting and produce AI notes (summary, actions, questions).
 
@@ -116,7 +143,11 @@ def summarize(
         engine: STT engine (same choices as `transcribe --engine`).
         transcribe_model: STT model override (omit for the engine's default).
         split: split mic/system channels (me vs them).
+        channels: which channels are you and which the others, as MIC:SYSTEM (see
+            `transcribe --channels`).
     """
+    sides = _channel_options(channels)
+
     from hearing.agents import build_default_agent
     from hearing.pipeline import summarize as _summarize
     from hearing.stt import get_engine
@@ -144,6 +175,7 @@ def summarize(
         agent=chosen,
         engine=get_engine(engine, model_size=transcribe_model),
         split=split,
+        **sides,
     )
 
 
@@ -174,6 +206,7 @@ def live(
     tap_app: Optional[str] = None,
     block_ms: int = 200,
     realtime: bool = False,
+    channels: Optional[str] = None,
 ) -> None:
     """Run the LIVE streaming pipeline, printing segments as utterances finalize.
 
@@ -189,7 +222,13 @@ def live(
             device (pcmtap; macOS 14.2+); use 'all' for the whole Mac.
         block_ms: streaming block size in milliseconds.
         realtime: when streaming a file, pace it in real time (else as-fast-as).
+        channels: for a file or a device, which channels are you and which the
+            others, as MIC:SYSTEM (see `transcribe --channels`).
     """
+    sides = _channel_options(channels)
+    if sides and tap_app and not path:
+        raise SystemExit("--channels is for a file or a device, not for --tap-app")
+
     import asyncio
 
     from hearing.capture import DeviceCapture, ProcessTapCapture, StreamingFileCapture
@@ -199,14 +238,20 @@ def live(
 
     stt = get_engine(engine, model_size=model)
     if path:
-        source = StreamingFileCapture(path, block_ms=block_ms, realtime=realtime)
+        source = StreamingFileCapture(
+            path, block_ms=block_ms, realtime=realtime, **sides
+        )
     elif tap_app:
         source = ProcessTapCapture(
             app=None if tap_app == "all" else tap_app, block_ms=block_ms
         )
         print("Listening (Ctrl+C to stop)…", file=sys.stderr)
     else:
-        source = DeviceCapture(device=device, block_ms=block_ms)
+        if sides:  # open as many channels as the ones named need
+            sides["channels_count"] = 1 + max(
+                i for side in sides.values() for i in side
+            )
+        source = DeviceCapture(device=device, block_ms=block_ms, **sides)
         print("Listening (Ctrl+C to stop)…", file=sys.stderr)
 
     async def _run() -> None:
