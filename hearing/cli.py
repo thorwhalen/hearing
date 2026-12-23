@@ -76,6 +76,8 @@ def transcribe(
         save: persist the transcript to this store/folder (keyed by the file stem),
             so post-meeting agents can load the full transcript later.
     """
+    sides = _channel_options(channels)
+
     from hearing import transcribe as _transcribe
     from hearing.diarize import ChannelTrickDiarizer
     from hearing.stt import get_engine
@@ -87,7 +89,7 @@ def transcribe(
         diarizer=ChannelTrickDiarizer() if diarize else None,
         language=language,
         split=split,
-        **_channel_options(channels),
+        **sides,
     )
 
     if save:
@@ -143,6 +145,8 @@ def summarize(
         channels: which channels are you and which the others, as MIC:SYSTEM (see
             `transcribe --channels`).
     """
+    sides = _channel_options(channels)
+
     from hearing.agents import build_default_agent
     from hearing.pipeline import summarize as _summarize
     from hearing.stt import get_engine
@@ -170,7 +174,7 @@ def summarize(
         agent=chosen,
         engine=get_engine(engine, model_size=transcribe_model),
         split=split,
-        **_channel_options(channels),
+        **sides,
     )
 
 
@@ -199,6 +203,7 @@ def live(
     tap_app: Optional[str] = None,
     block_ms: int = 200,
     realtime: bool = False,
+    channels: Optional[str] = None,
 ) -> None:
     """Run the LIVE streaming pipeline, printing segments as utterances finalize.
 
@@ -214,7 +219,11 @@ def live(
             device (pcmtap; macOS 14.2+); use 'all' for the whole Mac.
         block_ms: streaming block size in milliseconds.
         realtime: when streaming a file, pace it in real time (else as-fast-as).
+        channels: for a file or a device, which channels are you and which the
+            others, as MIC:SYSTEM (see `transcribe --channels`).
     """
+    sides = _channel_options(channels)
+
     import asyncio
 
     from hearing.capture import DeviceCapture, ProcessTapCapture, StreamingFileCapture
@@ -224,14 +233,20 @@ def live(
 
     stt = get_engine(engine, model_size=model)
     if path:
-        source = StreamingFileCapture(path, block_ms=block_ms, realtime=realtime)
+        source = StreamingFileCapture(
+            path, block_ms=block_ms, realtime=realtime, **sides
+        )
     elif tap_app:
         source = ProcessTapCapture(
             app=None if tap_app == "all" else tap_app, block_ms=block_ms
         )
         print("Listening (Ctrl+C to stop)…", file=sys.stderr)
     else:
-        source = DeviceCapture(device=device, block_ms=block_ms)
+        if sides:  # open as many channels as the ones named need
+            sides["channels_count"] = 1 + max(
+                i for side in sides.values() for i in side
+            )
+        source = DeviceCapture(device=device, block_ms=block_ms, **sides)
         print("Listening (Ctrl+C to stop)…", file=sys.stderr)
 
     async def _run() -> None:

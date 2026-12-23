@@ -155,6 +155,55 @@ def test_channels_can_be_named(aggregate_file):
     assert _heard(t) == {ME: "energy=0.10", THEM: "energy=0.50"}
 
 
+def test_one_named_side_leaves_the_rest_to_the_other():
+    from hearing.capture import split_channels
+
+    four = np.tile(np.float32([1, 2, 3, 4]), (10, 1))
+
+    def sides(data, **named):
+        return tuple(float(a[0]) for a in split_channels(data, **named).values())
+
+    assert sides(four) == (1.5, 3.5)
+    assert sides(four, system_channels=(1, 2, 3)) == (1.0, 3.0)
+    assert sides(four, mic_channels=(2, 3)) == (3.5, 1.5)
+    assert sides(four[:, :2], mic_channels=(1,)) == (2.0, 1.0)
+
+
+def test_a_named_channel_the_file_does_not_have_is_refused(aggregate_file, stereo_file):
+    from hearing.capture import StreamingFileCapture
+
+    with pytest.raises(ValueError, match=r"No channel \[4\] in a file of 4 channels"):
+        transcribe(
+            aggregate_file, engine=FakeSTT(), mic_channels=(1, 2), system_channels=(4,)
+        )
+    with pytest.raises(ValueError, match="counted from 0"):
+        StreamingFileCapture(stereo_file, mic_channels=(1,), system_channels=(2,))
+
+
+def test_live_names_channels(aggregate_file, monkeypatch):
+    import hearing.capture
+    import hearing.pipeline
+    import hearing.stt
+    from hearing import cli
+
+    sources = []
+
+    async def fake_live(*, source, engine):
+        sources.append(source)
+        return
+        yield
+
+    monkeypatch.setattr(hearing.stt, "get_engine", lambda *a, **k: None)
+    monkeypatch.setattr(hearing.pipeline, "live_transcribe", fake_live)
+    cli.live(aggregate_file, channels="3:0")
+    cli.live(channels="0:1,2")
+    cli.live()
+    from_file, three, four = sources
+    assert from_file.channels()[Channel.MIC].max() == pytest.approx(0.1, abs=1e-3)
+    assert (three.mic_channels, three.system_channels) == ((0,), (1, 2))
+    assert (three.channels_count, four.channels_count) == (3, 4)
+
+
 def test_a_four_channel_file_streams_the_same_way(aggregate_file):
     from hearing.capture import StreamingFileCapture
 
