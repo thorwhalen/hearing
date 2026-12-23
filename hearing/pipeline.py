@@ -279,6 +279,9 @@ async def live_transcribe(
         # second cancellation would cut short what an engine does to close.
         for t in [sup, *works, *stt_tasks, *agent_tasks]:
             t.cancel()
+        for q in chan_queues.values():  # what an engine reads with outside its own task
+            _emptied(q)
+            q.put_nowait(None)
 
 
 async def _safe_on_segment(

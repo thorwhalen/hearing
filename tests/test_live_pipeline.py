@@ -397,3 +397,51 @@ def test_a_reader_left_behind_by_an_engine_still_gets_the_end(
         await asyncio.wait_for(asyncio.gather(*engine.readers), timeout=2)
 
     asyncio.run(asyncio.wait_for(run(), timeout=10))
+
+
+class _WaitsForItsFeeder:
+    """Hands its audio on in a task of its own, and closes once that one has ended."""
+
+    opened = closed = 0
+
+    async def stream_transcribe(self, frames, *, sample_rate):
+        sent = asyncio.Queue()
+
+        async def feed():
+            async for block in frames:
+                await sent.put(block)
+
+        self.opened += 1
+        feeder = asyncio.ensure_future(feed())
+        try:
+            while True:
+                await sent.get()
+                yield TranscriptSegment(0.0, 1.0, "w", meta={"final": True})
+        finally:
+            await asyncio.wait({feeder})
+            self.closed += 1
+
+
+@pytest.mark.parametrize("ending", ["leaves", "is cancelled"])
+def test_an_engine_that_waits_for_its_own_reader_closes_too(ending):
+    engine = _WaitsForItsFeeder()
+
+    async def consume():
+        async with contextlib.aclosing(
+            live_transcribe(source=_Endless(1), engine=engine)
+        ) as stream:
+            async for _ in stream:
+                if engine.opened == 2 and ending == "leaves":
+                    break
+
+    async def run():
+        before = asyncio.all_tasks()
+        consumer = asyncio.ensure_future(consume())
+        await asyncio.wait({consumer}, timeout=0.05)
+        consumer.cancel()  # nothing, where it left by itself
+        await asyncio.wait({consumer})
+        await asyncio.sleep(0.05)
+        assert engine.closed == engine.opened == 2
+        assert asyncio.all_tasks() - before == set()
+
+    asyncio.run(asyncio.wait_for(run(), timeout=10))
