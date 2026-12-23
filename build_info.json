@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T15:14:34Z",
+  "built_at": "2026-12-23T15:53:42Z",
   "package": {
     "name": "hearing",
-    "version": "0.0.29",
+    "version": "0.0.30",
     "display_name": "hearing",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "cb42c0ed49768891ad92a063d1517b9851781ea4",
-    "short_commit": "cb42c0e",
+    "commit": "2148ea14a0bcae30974c8ced341c87d8cf7971ba",
+    "short_commit": "2148ea1",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/hearing",
-    "commit_url": "https://github.com/thorwhalen/hearing/commit/cb42c0ed49768891ad92a063d1517b9851781ea4",
+    "commit_url": "https://github.com/thorwhalen/hearing/commit/2148ea14a0bcae30974c8ced341c87d8cf7971ba",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/hearing",
-    "sha": "cb42c0ed49768891ad92a063d1517b9851781ea4",
+    "sha": "2148ea14a0bcae30974c8ced341c87d8cf7971ba",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51365598801",
-    "run_url": "https://github.com/thorwhalen/hearing/actions/runs/51365598801",
+    "run_id": "51374041848",
+    "run_url": "https://github.com/thorwhalen/hearing/actions/runs/51374041848",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.27",
+    "epythet": "0.2.28",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -60,16 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.30",
+    "latest": "0.0.31",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/hearing && cd hearing\ngit checkout cb42c0ed49768891ad92a063d1517b9851781ea4\npip install \"epythet==0.2.27\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/hearing && cd hearing\ngit checkout 2148ea14a0bcae30974c8ced341c87d8cf7971ba\npip install \"epythet==0.2.28\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.0.29) is behind the latest release on PyPI (0.0.30): `pip install hearing` gives newer code than these docs describe."
+      "The documented version (0.0.30) is behind the latest release on PyPI (0.0.31): `pip install hearing` gives newer code than these docs describe."
     ]
   }
 }

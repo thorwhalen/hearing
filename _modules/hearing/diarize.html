@@ -334,7 +334,7 @@
 <span class="w">    </span><span class="sd">"""Acoustic diarization via ``pyannote.audio`` (the upgrade path).</span>
 
 <span class="sd">    Runs the pretrained pipeline over the audio, then assigns each segment the</span>
-<span class="sd">    speaker whose diarized turn overlaps it most (or the nearest close one). It runs on the *system* channel</span>
+<span class="sd">    speaker who talks most in it (or the nearest close one). It runs on the *system* channel</span>
 <span class="sd">    only: ``MIC`` segments are labelled ``me_label`` for free (the channel trick),</span>
 <span class="sd">    and the model is not run at all when there is nothing left to diarize. Pass</span>
 <span class="sd">    the system-channel audio as ``audio`` (``transcribe`` does).</span>
@@ -345,8 +345,8 @@
 <span class="sd">    (scribed's ``diarize`` extra, which needs ``uv``), a Hugging Face token in</span>
 <span class="sd">    ``HF_TOKEN`` and the pyannote model licenses accepted. ``model`` is a pyannote</span>
 <span class="sd">    pipeline scribed knows (3.1, or community-1 with pyannote 4). Each segment takes the</span>
-<span class="sd">    turn overlapping it most, else the nearest one within ``nearest_s`` seconds</span>
-<span class="sd">    (``scribed.diarize.turn_for``), else it stays unlabelled.</span>
+<span class="sd">    speaker whose turns cover most of it together, else the nearest one within</span>
+<span class="sd">    ``nearest_s`` seconds (``scribed.diarize.turn_for``), else it stays unlabelled.</span>
 
 <span class="sd">    Two seams: ``diarizer`` is scribed's ``(wav_path, **options) -&gt; turns`` (default</span>
 <span class="sd">    ``scribed.diarize.pyannote_diarizer(model=model)``), and ``pipeline`` is the</span>
@@ -381,12 +381,17 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">check_config</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Raise on options that cannot work (``transcribe`` asks before it starts)."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_no_pipeline_with_identify</span><span class="p">()</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">pipeline</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">scribed.diarize</span><span class="w"> </span><span class="kn">import</span> <span class="n">pyannote_diarizer</span><span class="p">,</span> <span class="n">resolve_identify</span>
+        <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>  <span class="c1"># the call says how to install it</span>
+            <span class="k">return</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">identify</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-            <span class="k">try</span><span class="p">:</span>
-                <span class="kn">from</span><span class="w"> </span><span class="nn">scribed.diarize</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_identify</span>
-            <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>  <span class="c1"># the call says how to install it</span>
-                <span class="k">return</span>
-            <span class="n">resolve_identify</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">identify</span><span class="p">)</span></div>
+            <span class="n">resolve_identify</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">identify</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">diarizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># Starts nothing, and refuses a model it does not know.</span>
+            <span class="n">pyannote_diarizer</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">)</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_check_no_pipeline_with_identify</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -474,7 +479,7 @@
         <span class="n">audio</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">sample_rate</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">TranscriptSegment</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""Yield segments labelled: mic -&gt; me, others -&gt; most-overlapping (else nearest) speaker."""</span>
+<span class="w">        </span><span class="sd">"""Yield segments labelled: mic -&gt; me, others -&gt; who talks most in them (else nearest)."""</span>
         <span class="n">segments</span> <span class="o">=</span> <span class="p">[</span>
             <span class="n">s</span><span class="o">.</span><span class="n">with_speaker</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">me_label</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">speaker</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">channel</span> <span class="ow">is</span> <span class="n">Channel</span><span class="o">.</span><span class="n">MIC</span>
@@ -504,12 +509,36 @@
             <span class="k">if</span> <span class="n">seg</span><span class="o">.</span><span class="n">speaker</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">yield</span> <span class="n">seg</span>
                 <span class="k">continue</span>
-            <span class="n">turn</span> <span class="o">=</span> <span class="n">turn_for</span><span class="p">(</span>
-                <span class="n">seg</span><span class="o">.</span><span class="n">span</span><span class="o">.</span><span class="n">start_ms</span><span class="p">,</span> <span class="n">seg</span><span class="o">.</span><span class="n">span</span><span class="o">.</span><span class="n">end_ms</span><span class="p">,</span> <span class="n">turns</span><span class="p">,</span> <span class="n">nearest_s</span><span class="o">=</span><span class="n">nearest_s</span> <span class="o">*</span> <span class="mi">1000</span>
-            <span class="p">)</span>
-            <span class="k">yield</span> <span class="n">seg</span><span class="o">.</span><span class="n">with_speaker</span><span class="p">(</span><span class="n">turn</span><span class="o">.</span><span class="n">cluster</span><span class="p">)</span> <span class="k">if</span> <span class="n">turn</span> <span class="k">else</span> <span class="n">seg</span></div>
+            <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">seg</span><span class="o">.</span><span class="n">span</span><span class="o">.</span><span class="n">start_ms</span><span class="p">,</span> <span class="n">seg</span><span class="o">.</span><span class="n">span</span><span class="o">.</span><span class="n">end_ms</span>
+            <span class="n">speaker</span> <span class="o">=</span> <span class="n">_main_speaker</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">turns</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">speaker</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">near</span> <span class="o">=</span> <span class="n">turn_for</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">turns</span><span class="p">,</span> <span class="n">nearest_s</span><span class="o">=</span><span class="n">nearest_s</span> <span class="o">*</span> <span class="mi">1000</span><span class="p">)</span>
+                <span class="n">speaker</span> <span class="o">=</span> <span class="n">near</span><span class="o">.</span><span class="n">cluster</span> <span class="k">if</span> <span class="n">near</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="k">yield</span> <span class="n">seg</span> <span class="k">if</span> <span class="n">speaker</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">seg</span><span class="o">.</span><span class="n">with_speaker</span><span class="p">(</span><span class="n">speaker</span><span class="p">)</span></div>
 </div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_main_speaker</span><span class="p">(</span><span class="n">start</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">turns</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">SpeakerLabel</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Whose turns cover most of ``[start, end]`` together; None where no turn overlaps it.</span>
+
+<span class="sd">    Time covered twice by one speaker's turns counts once; a tie goes to the first to talk.</span>
+
+<span class="sd">    &gt;&gt;&gt; from scribed.diarize import Turn</span>
+<span class="sd">    &gt;&gt;&gt; _main_speaker(0, 9.6, [Turn(0, 3, "A"), Turn(3.4, 6.4, "A"), Turn(6.4, 9.6, "B")])</span>
+<span class="sd">    'A'</span>
+<span class="sd">    """</span>
+    <span class="n">talk</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">SpeakerLabel</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">counted</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span>
+        <span class="n">SpeakerLabel</span><span class="p">,</span> <span class="nb">float</span>
+    <span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># up to where each speaker's time is counted</span>
+    <span class="k">for</span> <span class="n">turn</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">turns</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">turn</span><span class="p">:</span> <span class="n">turn</span><span class="o">.</span><span class="n">start</span><span class="p">):</span>
+        <span class="n">speaker</span><span class="p">,</span> <span class="n">until</span> <span class="o">=</span> <span class="n">turn</span><span class="o">.</span><span class="n">cluster</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">end</span><span class="p">,</span> <span class="n">turn</span><span class="o">.</span><span class="n">end</span><span class="p">)</span>
+        <span class="n">since</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">turn</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">counted</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">turn</span><span class="o">.</span><span class="n">cluster</span><span class="p">,</span> <span class="n">start</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">until</span> <span class="o">&gt;</span> <span class="n">since</span><span class="p">:</span>
+            <span class="n">talk</span><span class="p">[</span><span class="n">speaker</span><span class="p">]</span> <span class="o">=</span> <span class="n">talk</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">speaker</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="n">until</span> <span class="o">-</span> <span class="n">since</span>
+            <span class="n">counted</span><span class="p">[</span><span class="n">speaker</span><span class="p">]</span> <span class="o">=</span> <span class="n">until</span>
+    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="n">talk</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">talk</span><span class="o">.</span><span class="n">get</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 
 
 <span class="c1"># One thread at a time swaps the process-wide HF_TOKEN: overlapping swaps would restore</span>
@@ -578,7 +607,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=9f547d6f"></script>
+</div><script src="../../_static/documentation_options.js?v=d8383de7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

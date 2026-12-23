@@ -1,4 +1,4 @@
-> built 2026-12-23 15:14 UTC from cb42c0e (main) · hearing 0.0.29. Details: build_info.json
+> built 2026-12-23 15:53 UTC from 2148ea1 (main) · hearing 0.0.30. Details: build_info.json
 
 # index.html.md
 
@@ -376,7 +376,9 @@ no labels); the agent’s
 `on_segment` is fired fire-and-forget; whatever it returns goes to
 `on_insight(insight, segment)` (sync or async), and is dropped without one.
 Yields segments as utterances finalize. A failure of the source, the engine or
-the diarizer is raised to the consumer.
+the diarizer is raised to the consumer (as a `RuntimeError` where it cancelled
+itself). An engine that ends before the audio does ends its channel only; the
+stream ends with the source.
 
 See the `hearing-live-pipeline` skill.
 
@@ -1233,7 +1235,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 Acoustic diarization via `pyannote.audio` (the upgrade path).
 
 Runs the pretrained pipeline over the audio, then assigns each segment the
-speaker whose diarized turn overlaps it most (or the nearest close one). It runs on the *system* channel
+speaker who talks most in it (or the nearest close one). It runs on the *system* channel
 only: `MIC` segments are labelled `me_label` for free (the channel trick),
 and the model is not run at all when there is nothing left to diarize. Pass
 the system-channel audio as `audio` (`transcribe` does).
@@ -1244,8 +1246,8 @@ installed into hearing’s own environment): `pip install hearing[diarize]`
 (scribed’s `diarize` extra, which needs `uv`), a Hugging Face token in
 `HF_TOKEN` and the pyannote model licenses accepted. `model` is a pyannote
 pipeline scribed knows (3.1, or community-1 with pyannote 4). Each segment takes the
-turn overlapping it most, else the nearest one within `nearest_s` seconds
-(`scribed.diarize.turn_for`), else it stays unlabelled.
+speaker whose turns cover most of it together, else the nearest one within
+`nearest_s` seconds (`scribed.diarize.turn_for`), else it stays unlabelled.
 
 Two seams: `diarizer` is scribed’s `(wav_path, **options) -> turns` (default
 `scribed.diarize.pyannote_diarizer(model=model)`), and `pipeline` is the
@@ -1267,7 +1269,7 @@ voxy’s. Names then go wherever the transcript does (a cloud agent included). A
 
 #### assign_speakers(segments, `*`, audio=None, sample_rate=None)
 
-Yield segments labelled: mic -> me, others -> most-overlapping (else nearest) speaker.
+Yield segments labelled: mic -> me, others -> who talks most in them (else nearest).
 
 * **Return type:**
   [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`TranscriptSegment`](_autosummary/hearing.types.html.md#hearing.types.TranscriptSegment)]
@@ -1436,7 +1438,9 @@ no labels); the agent’s
 `on_segment` is fired fire-and-forget; whatever it returns goes to
 `on_insight(insight, segment)` (sync or async), and is dropped without one.
 Yields segments as utterances finalize. A failure of the source, the engine or
-the diarizer is raised to the consumer.
+the diarizer is raised to the consumer (as a `RuntimeError` where it cancelled
+itself). An engine that ends before the audio does ends its channel only; the
+stream ends with the source.
 
 See the `hearing-live-pipeline` skill.
 
@@ -2211,18 +2215,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 15:14 UTC** from commit cb42c0e on branch main, for **hearing 0.0.29** (from pyproject.toml).
+This documentation was built on **2026-12-23 15:53 UTC** from commit 2148ea1 on branch main, for **hearing 0.0.30** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.29) is behind the latest release on PyPI (0.0.30): `pip install hearing` gives newer code than these docs describe.
+- The documented version (0.0.30) is behind the latest release on PyPI (0.0.31): `pip install hearing` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | cb42c0ed49768891ad92a063d1517b9851781ea4 |
+| Commit              | 2148ea14a0bcae30974c8ced341c87d8cf7971ba |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2233,15 +2237,15 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/hearing                                                            |
-| Run          | 51365598801                                                                   |
+| Run          | 51374041848                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | cb42c0ed49768891ad92a063d1517b9851781ea4 (in the history of the built commit) |
+| Event commit | 2148ea14a0bcae30974c8ced341c87d8cf7971ba (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.27  |
+| epythet  | 0.2.28  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -2260,14 +2264,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.30, newer than the documented version (0.0.29).
+Latest release: 0.0.31, newer than the documented version (0.0.30).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout cb42c0ed49768891ad92a063d1517b9851781ea4
-pip install "epythet==0.2.27"
+git checkout 2148ea14a0bcae30974c8ced341c87d8cf7971ba
+pip install "epythet==0.2.28"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

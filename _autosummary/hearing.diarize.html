@@ -327,7 +327,7 @@ replace it by) <a class="reference internal" href="#hearing.diarize.PyannoteDiar
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Acoustic diarization via <code class="docutils literal notranslate"><span class="pre">pyannote.audio</span></code> (the upgrade path).</p>
 <p>Runs the pretrained pipeline over the audio, then assigns each segment the
-speaker whose diarized turn overlaps it most (or the nearest close one). It runs on the <em>system</em> channel
+speaker who talks most in it (or the nearest close one). It runs on the <em>system</em> channel
 only: <code class="docutils literal notranslate"><span class="pre">MIC</span></code> segments are labelled <code class="docutils literal notranslate"><span class="pre">me_label</span></code> for free (the channel trick),
 and the model is not run at all when there is nothing left to diarize. Pass
 the system-channel audio as <code class="docutils literal notranslate"><span class="pre">audio</span></code> (<code class="docutils literal notranslate"><span class="pre">transcribe</span></code> does).</p>
@@ -337,8 +337,8 @@ installed into hearing’s own environment): <code class="docutils literal notra
 (scribed’s <code class="docutils literal notranslate"><span class="pre">diarize</span></code> extra, which needs <code class="docutils literal notranslate"><span class="pre">uv</span></code>), a Hugging Face token in
 <code class="docutils literal notranslate"><span class="pre">HF_TOKEN</span></code> and the pyannote model licenses accepted. <code class="docutils literal notranslate"><span class="pre">model</span></code> is a pyannote
 pipeline scribed knows (3.1, or community-1 with pyannote 4). Each segment takes the
-turn overlapping it most, else the nearest one within <code class="docutils literal notranslate"><span class="pre">nearest_s</span></code> seconds
-(<code class="docutils literal notranslate"><span class="pre">scribed.diarize.turn_for</span></code>), else it stays unlabelled.</p>
+speaker whose turns cover most of it together, else the nearest one within
+<code class="docutils literal notranslate"><span class="pre">nearest_s</span></code> seconds (<code class="docutils literal notranslate"><span class="pre">scribed.diarize.turn_for</span></code>), else it stays unlabelled.</p>
 <p>Two seams: <code class="docutils literal notranslate"><span class="pre">diarizer</span></code> is scribed’s <code class="docutils literal notranslate"><span class="pre">(wav_path,</span> <span class="pre">**options)</span> <span class="pre">-&gt;</span> <span class="pre">turns</span></code> (default
 <code class="docutils literal notranslate"><span class="pre">scribed.diarize.pyannote_diarizer(model=model)</span></code>), and <code class="docutils literal notranslate"><span class="pre">pipeline</span></code> is the
 in-process pyannote form, any callable <code class="docutils literal notranslate"><span class="pre">({&quot;waveform&quot;,</span> <span class="pre">&quot;sample_rate&quot;})</span> <span class="pre">-&gt;</span>
@@ -360,7 +360,7 @@ voxy’s. Names then go wherever the transcript does (a cloud agent included). A
 <dl class="py method">
 <dt class="sig sig-object py" id="hearing.diarize.PyannoteDiarizer.assign_speakers">
 <span class="sig-name descname"><span class="pre">assign_speakers</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">segments</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">audio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample_rate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/hearing/diarize.html#PyannoteDiarizer.assign_speakers"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hearing.diarize.PyannoteDiarizer.assign_speakers" title="Link to this definition">¶</a></dt>
-<dd><p>Yield segments labelled: mic -&gt; me, others -&gt; most-overlapping (else nearest) speaker.</p>
+<dd><p>Yield segments labelled: mic -&gt; me, others -&gt; who talks most in them (else nearest).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterable</span></code></a>[<a class="reference internal" href="hearing.types.html#hearing.types.TranscriptSegment" title="hearing.types.TranscriptSegment"><code class="xref py py-class docutils literal notranslate"><span class="pre">TranscriptSegment</span></code></a>]</span></p>
@@ -455,7 +455,7 @@ voxy’s. Names then go wherever the transcript does (a cloud agent included). A
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=9f547d6f"></script>
+</div><script src="../_static/documentation_options.js?v=d8383de7"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -192,7 +192,9 @@ no labels); the agent’s
 `on_segment` is fired fire-and-forget; whatever it returns goes to
 `on_insight(insight, segment)` (sync or async), and is dropped without one.
 Yields segments as utterances finalize. A failure of the source, the engine or
-the diarizer is raised to the consumer.
+the diarizer is raised to the consumer (as a `RuntimeError` where it cancelled
+itself). An engine that ends before the audio does ends its channel only; the
+stream ends with the source.
 
 See the `hearing-live-pipeline` skill.
 

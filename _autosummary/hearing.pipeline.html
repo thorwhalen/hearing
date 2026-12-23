@@ -302,7 +302,9 @@ no labels); the agent’s
 <code class="docutils literal notranslate"><span class="pre">on_segment</span></code> is fired fire-and-forget; whatever it returns goes to
 <code class="docutils literal notranslate"><span class="pre">on_insight(insight,</span> <span class="pre">segment)</span></code> (sync or async), and is dropped without one.
 Yields segments as utterances finalize. A failure of the source, the engine or
-the diarizer is raised to the consumer.</p>
+the diarizer is raised to the consumer (as a <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> where it cancelled
+itself). An engine that ends before the audio does ends its channel only; the
+stream ends with the source.</p>
 <p>See the <code class="docutils literal notranslate"><span class="pre">hearing-live-pipeline</span></code> skill.</p>
 <dl class="field-list simple">
 </dl>
@@ -433,7 +435,7 @@ of segments). Segments carry text, span, channel, and speaker.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=9f547d6f"></script>
+</div><script src="../_static/documentation_options.js?v=d8383de7"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
