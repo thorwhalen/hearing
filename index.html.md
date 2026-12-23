@@ -144,7 +144,7 @@ The shared data spine is `hearing.types.TranscriptSegment` — a frozen, standof
 - **Live device capture verified on hardware** (`DeviceCapture` is written; needs a BlackHole + Aggregate Device) — see `hearing-audio-capture`.
 - **TypeScript frontend** (schema-driven transcript viewer + copilot overlay with zodal/acture) — see `hearing-frontend`.
 
-Full status in [`misc/docs/ROADMAP.md`](misc/docs/ROADMAP.md).
+Full status in [`misc/docs/ROADMAP.md`]().
 
 ## Web UI (HTTP API + React frontend)
 

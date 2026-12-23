@@ -356,7 +356,7 @@ hearing<span class="w"> </span>info<span class="w">                             
 </div>
 <p><strong>Context-connected agents.</strong> Point <code class="docutils literal notranslate"><span class="pre">--context-dir</span></code> at a folder of <code class="docutils literal notranslate"><span class="pre">.md</span></code>/<code class="docutils literal notranslate"><span class="pre">.txt</span></code> notes (prior meetings’ takeaways, project docs); the agent does RAG over them and brings in facts that aren’t in the transcript (who owns what, prior decisions, budgets, deadlines). The retriever and a web-search hook are pluggable Protocols (<code class="docutils literal notranslate"><span class="pre">hearing/context.py</span></code>): <code class="docutils literal notranslate"><span class="pre">KeywordRetriever</span></code> (TF-IDF, dependency-free, the default) or <code class="docutils literal notranslate"><span class="pre">EmbeddingRetriever</span></code> (OpenAI semantic recall) — choose with <code class="docutils literal notranslate"><span class="pre">--retriever</span> <span class="pre">keyword|embedding</span></code>. Swap in any vector backend behind the same <code class="docutils literal notranslate"><span class="pre">Retriever</span></code> interface.</p>
 <section id="live-streaming-milestone-2-core-working">
-<span id="live--streaming-milestone-2--core-working"></span><h3>Live / streaming (milestone 2 — core working)<a class="headerlink" href="#live-streaming-milestone-2-core-working" title="Link to this heading">¶</a></h3>
+<h3>Live / streaming (milestone 2 — core working)<a class="headerlink" href="#live-streaming-milestone-2-core-working" title="Link to this heading">¶</a></h3>
 <p>The same pipeline runs as a low-latency loop: VAD finds utterance boundaries, each finalized utterance is transcribed and emitted as it completes, and the channel split still labels “me vs them” — the <code class="docutils literal notranslate"><span class="pre">STTEngine</span></code> and agent interfaces are unchanged from batch.</p>
 <!-- wads-docs: skip needs a meeting.wav recording -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
@@ -433,7 +433,7 @@ hearing<span class="w"> </span>info<span class="w">                             
 <p>Full status in <a class="reference external" href="https://github.com/thorwhalen/hearing/blob/HEAD/misc/docs/ROADMAP.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">misc/docs/ROADMAP.md</span></code></span></a>.</p>
 </section>
 <section id="web-ui-http-api-react-frontend">
-<span id="web-ui-http-api--react-frontend"></span><h2>Web UI (HTTP API + React frontend)<a class="headerlink" href="#web-ui-http-api-react-frontend" title="Link to this heading">¶</a></h2>
+<h2>Web UI (HTTP API + React frontend)<a class="headerlink" href="#web-ui-http-api-react-frontend" title="Link to this heading">¶</a></h2>
 <p>A FastAPI layer wraps the same facades, and a schema-driven React frontend (zodal + Zod) renders the diarized transcript (me/them lanes) and the AI notes.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'hearing[http,whisper,agents]'</span>
 hearing<span class="w"> </span>serve<span class="w">                      </span><span class="c1"># API on http://127.0.0.1:8000 (docs at /docs)</span>
@@ -444,7 +444,7 @@ hearing<span class="w"> </span>serve<span class="w">                      </span
 <p>Then drop an audio file on the page → diarized transcript + AI meeting notes. Tick <strong>Live stream</strong> to watch finalized segments append in real time as the live pipeline produces them (<code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/api/transcribe/stream</span></code>, NDJSON). The TypeScript data shapes live in <code class="docutils literal notranslate"><span class="pre">frontend/src/schema.ts</span></code> as zodal collections (one Zod schema per surface) and double as the API response validator, so the Python backend and the UI share one contract. See the <code class="docutils literal notranslate"><span class="pre">hearing-frontend</span></code> skill.</p>
 </section>
 <section id="architecture-development">
-<span id="architecture--development"></span><h2>Architecture &amp; development<a class="headerlink" href="#architecture-development" title="Link to this heading">¶</a></h2>
+<h2>Architecture &amp; development<a class="headerlink" href="#architecture-development" title="Link to this heading">¶</a></h2>
 <p>This project is developed with a suite of agent <strong>skills</strong> under <code class="docutils literal notranslate"><span class="pre">.claude/skills/</span></code> — start with the <code class="docutils literal notranslate"><span class="pre">hearing</span></code> skill (the project-manager / orchestrator), which routes to the per-concern skills (<code class="docutils literal notranslate"><span class="pre">hearing-architecture</span></code>, <code class="docutils literal notranslate"><span class="pre">hearing-audio-capture</span></code>, <code class="docutils literal notranslate"><span class="pre">hearing-stt</span></code>, <code class="docutils literal notranslate"><span class="pre">hearing-diarization</span></code>, <code class="docutils literal notranslate"><span class="pre">hearing-agents</span></code>, <code class="docutils literal notranslate"><span class="pre">hearing-live-pipeline</span></code>, <code class="docutils literal notranslate"><span class="pre">hearing-frontend</span></code>). The two research reports the design is grounded in are in <code class="docutils literal notranslate"><span class="pre">misc/docs/</span></code>.</p>
 </section>
 <section id="license">
@@ -456,7 +456,7 @@ hearing<span class="w"> </span>serve<span class="w">                      </span
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 12:03 UTC from <a href="https://github.com/thorwhalen/hearing/commit/5f348271aed29e3ce85070594af23940d810b62b">5f34827</a> (main) · hearing 0.0.28 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 15:14 UTC from <a href="https://github.com/thorwhalen/hearing/commit/cb42c0ed49768891ad92a063d1517b9851781ea4">cb42c0e</a> (main) · hearing 0.0.29 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -524,7 +524,7 @@ hearing<span class="w"> </span>serve<span class="w">                      </span
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=36140909"></script>
+</div><script src="_static/documentation_options.js?v=9f547d6f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

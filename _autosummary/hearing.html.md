@@ -187,7 +187,8 @@ cadence (VAD utterance turn-ends instead of run-once) change. The
 Each channel is demuxed onto its own bounded queue and driven through
 `engine.stream_transcribe` as an independent async task, so a slow agent
 never stalls capture (backpressure) and the channel “me vs them” label rides
-every segment. Diarization defaults to the free channel trick; the agent’s
+every segment. Diarization defaults to the free channel trick (`diarizer=False`:
+no labels); the agent’s
 `on_segment` is fired fire-and-forget; whatever it returns goes to
 `on_insight(insight, segment)` (sync or async), and is dropped without one.
 Yields segments as utterances finalize. A failure of the source, the engine or
@@ -217,9 +218,10 @@ file is multi-channel, and the free “me vs them” channel-trick diarizer.
 * **Parameters:**
   * **source** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [`CaptureSource`](hearing.interfaces.html.md#hearing.interfaces.CaptureSource)) – a file path or any [`CaptureSource`](hearing.interfaces.html.md#hearing.interfaces.CaptureSource).
   * **engine** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`STTEngine`](hearing.interfaces.html.md#hearing.interfaces.STTEngine)]) – STT engine (default: faster-whisper). Inject any `STTEngine`.
-  * **diarizer** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Diarizer`](hearing.interfaces.html.md#hearing.interfaces.Diarizer)]) – speaker labeller. `None` -> the channel trick is applied
+  * **diarizer** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Diarizer`](hearing.interfaces.html.md#hearing.interfaces.Diarizer), [`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[[`False`](https://docs.python.org/3/builtins/constants.html#False)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – speaker labeller. `None` -> the channel trick is applied
     automatically when channel info is present (mic=”me”, system=”them”).
     Inject a `PyannoteDiarizer` to separate individual remote speakers.
+    `False` -> hearing adds no labels (segments still carry their channel).
   * **agent** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`AgentConsumer`](hearing.interfaces.html.md#hearing.interfaces.AgentConsumer)]) – optional `AgentConsumer` run over the finished transcript
     (batch). Its output is stored under `transcript.meta['insight']`.
   * **language** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – force a language code (e.g. “en”); `None` = auto-detect.

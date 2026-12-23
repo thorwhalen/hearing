@@ -261,6 +261,7 @@
 
 <span class="sd">    hearing transcribe meeting.wav</span>
 <span class="sd">    hearing transcribe meeting.wav --model small --out notes.json</span>
+<span class="sd">    hearing transcribe meeting.wav --no-split          # one mix, no "me" and "them"</span>
 <span class="sd">    hearing transcribe meeting.wav --engine deepgram   # or openai / mlx / parakeet / whisperx</span>
 <span class="sd">    hearing summarize meeting.wav            # transcribe + AI meeting notes</span>
 <span class="sd">    hearing info                             # check what's installed/available</span>
@@ -268,7 +269,9 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">argparse</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
@@ -326,7 +329,7 @@
 <span class="sd">        split: split mic/system channels for multi-channel files (me vs them).</span>
 <span class="sd">        channels: which channels are you and which the others, as MIC:SYSTEM, e.g.</span>
 <span class="sd">            "0:1,2". Default: 0:1; in a file of four or more channels, 0,1:2,3.</span>
-<span class="sd">        diarize: apply the channel-trick "me vs them" labelling.</span>
+<span class="sd">        diarize: label each side "me" or "them" (needs the split).</span>
 <span class="sd">        out: write to this path (.json -&gt; JSON, else formatted text); else stdout.</span>
 <span class="sd">        fmt: stdout/text format — "text" or "json".</span>
 <span class="sd">        save: persist the transcript to this store/folder (keyed by the file stem),</span>
@@ -335,7 +338,6 @@
     <span class="n">sides</span> <span class="o">=</span> <span class="n">_channel_options</span><span class="p">(</span><span class="n">channels</span><span class="p">)</span>
 
     <span class="kn">from</span><span class="w"> </span><span class="nn">hearing</span><span class="w"> </span><span class="kn">import</span> <span class="n">transcribe</span> <span class="k">as</span> <span class="n">_transcribe</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">hearing.diarize</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelTrickDiarizer</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">hearing.storage</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeetingStore</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">hearing.stt</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_engine</span>
 
@@ -345,7 +347,7 @@
     <span class="n">transcript</span> <span class="o">=</span> <span class="n">_transcribe</span><span class="p">(</span>
         <span class="n">path</span><span class="p">,</span>
         <span class="n">engine</span><span class="o">=</span><span class="n">stt</span><span class="p">,</span>
-        <span class="n">diarizer</span><span class="o">=</span><span class="n">ChannelTrickDiarizer</span><span class="p">()</span> <span class="k">if</span> <span class="n">diarize</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">diarizer</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">diarize</span> <span class="k">else</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">language</span><span class="o">=</span><span class="n">language</span><span class="p">,</span>
         <span class="n">split</span><span class="o">=</span><span class="n">split</span><span class="p">,</span>
         <span class="o">**</span><span class="n">sides</span><span class="p">,</span>
@@ -645,6 +647,21 @@
 <span class="n">_CONVENTION</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">cw</span><span class="o">.</span><span class="n">ARGH</span><span class="p">,</span> <span class="n">naming</span><span class="o">=</span><span class="n">cw</span><span class="o">.</span><span class="n">BY_NAME_IF_KWONLY</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_switch_pairs</span><span class="p">(</span><span class="n">func</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``--x`` / ``--no-x`` for each option of ``func`` that is on by default.</span>
+
+<span class="sd">    Left alone, such an option becomes one flag that keeps its name and turns it *off*.</span>
+
+<span class="sd">    &gt;&gt;&gt; list(_switch_pairs(transcribe))</span>
+<span class="sd">    ['split', 'diarize']</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="n">name</span><span class="p">:</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">BooleanOptionalAction</span><span class="p">}</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">inspect</span><span class="o">.</span><span class="n">signature</span><span class="p">(</span><span class="n">func</span><span class="p">)</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">param</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">param</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span> <span class="ow">and</span> <span class="n">param</span><span class="o">.</span><span class="n">default</span> <span class="ow">is</span> <span class="kc">True</span>
+    <span class="p">}</span>
+
+
 <div class="viewcode-block" id="main">
 <a class="viewcode-back" href="../../_autosummary/hearing.cli.html#hearing.cli.main">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">argv</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -656,6 +673,7 @@
 <span class="sd">    """</span>
     <span class="n">parser</span> <span class="o">=</span> <span class="n">cw</span><span class="o">.</span><span class="n">mk_parser</span><span class="p">(</span>
         <span class="n">_COMMANDS</span><span class="p">,</span>
+        <span class="n">config</span><span class="o">=</span><span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="vm">__name__</span><span class="p">:</span> <span class="n">_switch_pairs</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">_COMMANDS</span><span class="p">},</span>
         <span class="n">convention</span><span class="o">=</span><span class="n">_CONVENTION</span><span class="p">,</span>
         <span class="n">description</span><span class="o">=</span><span class="s2">"hearing — meeting transcription &amp; AI agents"</span><span class="p">,</span>
     <span class="p">)</span>
@@ -693,7 +711,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=36140909"></script>
+</div><script src="../../_static/documentation_options.js?v=9f547d6f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

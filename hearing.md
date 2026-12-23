@@ -1,4 +1,4 @@
-> built 2026-12-23 12:03 UTC from 5f34827 (main) · hearing 0.0.28. Details: build_info.json
+> built 2026-12-23 15:14 UTC from cb42c0e (main) · hearing 0.0.29. Details: build_info.json
 
 # index.html.md
 
@@ -148,7 +148,7 @@ The shared data spine is `hearing.types.TranscriptSegment` — a frozen, standof
 - **Live device capture verified on hardware** (`DeviceCapture` is written; needs a BlackHole + Aggregate Device) — see `hearing-audio-capture`.
 - **TypeScript frontend** (schema-driven transcript viewer + copilot overlay with zodal/acture) — see `hearing-frontend`.
 
-Full status in [`misc/docs/ROADMAP.md`](misc/docs/ROADMAP.md).
+Full status in [`misc/docs/ROADMAP.md`]().
 
 ## Web UI (HTTP API + React frontend)
 
@@ -371,7 +371,8 @@ cadence (VAD utterance turn-ends instead of run-once) change. The
 Each channel is demuxed onto its own bounded queue and driven through
 `engine.stream_transcribe` as an independent async task, so a slow agent
 never stalls capture (backpressure) and the channel “me vs them” label rides
-every segment. Diarization defaults to the free channel trick; the agent’s
+every segment. Diarization defaults to the free channel trick (`diarizer=False`:
+no labels); the agent’s
 `on_segment` is fired fire-and-forget; whatever it returns goes to
 `on_insight(insight, segment)` (sync or async), and is dropped without one.
 Yields segments as utterances finalize. A failure of the source, the engine or
@@ -401,9 +402,10 @@ file is multi-channel, and the free “me vs them” channel-trick diarizer.
 * **Parameters:**
   * **source** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [`CaptureSource`](_autosummary/hearing.interfaces.html.md#hearing.interfaces.CaptureSource)) – a file path or any [`CaptureSource`](_autosummary/hearing.interfaces.html.md#hearing.interfaces.CaptureSource).
   * **engine** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`STTEngine`](_autosummary/hearing.interfaces.html.md#hearing.interfaces.STTEngine)]) – STT engine (default: faster-whisper). Inject any `STTEngine`.
-  * **diarizer** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Diarizer`](_autosummary/hearing.interfaces.html.md#hearing.interfaces.Diarizer)]) – speaker labeller. `None` -> the channel trick is applied
+  * **diarizer** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Diarizer`](_autosummary/hearing.interfaces.html.md#hearing.interfaces.Diarizer), [`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[[`False`](https://docs.python.org/3/builtins/constants.html#False)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – speaker labeller. `None` -> the channel trick is applied
     automatically when channel info is present (mic=”me”, system=”them”).
     Inject a `PyannoteDiarizer` to separate individual remote speakers.
+    `False` -> hearing adds no labels (segments still carry their channel).
   * **agent** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`AgentConsumer`](_autosummary/hearing.interfaces.html.md#hearing.interfaces.AgentConsumer)]) – optional `AgentConsumer` run over the finished transcript
     (batch). Its output is stored under `transcript.meta['insight']`.
   * **language** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – force a language code (e.g. “en”); `None` = auto-detect.
@@ -816,6 +818,7 @@ script:
 ```default
 hearing transcribe meeting.wav
 hearing transcribe meeting.wav --model small --out notes.json
+hearing transcribe meeting.wav --no-split          # one mix, no "me" and "them"
 hearing transcribe meeting.wav --engine deepgram   # or openai / mlx / parakeet / whisperx
 hearing summarize meeting.wav            # transcribe + AI meeting notes
 hearing info                             # check what's installed/available
@@ -931,7 +934,7 @@ Transcribe an audio file to text or JSON.
   * **split** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – split mic/system channels for multi-channel files (me vs them).
   * **channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – which channels are you and which the others, as MIC:SYSTEM, e.g.
     “0:1,2”. Default: 0:1; in a file of four or more channels, 0,1:2,3.
-  * **diarize** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – apply the channel-trick “me vs them” labelling.
+  * **diarize** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – label each side “me” or “them” (needs the split).
   * **out** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – write to this path (.json -> JSON, else formatted text); else stdout.
   * **fmt** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – stdout/text format — “text” or “json”.
   * **save** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – persist the transcript to this store/folder (keyed by the file stem),
@@ -1428,7 +1431,8 @@ cadence (VAD utterance turn-ends instead of run-once) change. The
 Each channel is demuxed onto its own bounded queue and driven through
 `engine.stream_transcribe` as an independent async task, so a slow agent
 never stalls capture (backpressure) and the channel “me vs them” label rides
-every segment. Diarization defaults to the free channel trick; the agent’s
+every segment. Diarization defaults to the free channel trick (`diarizer=False`:
+no labels); the agent’s
 `on_segment` is fired fire-and-forget; whatever it returns goes to
 `on_insight(insight, segment)` (sync or async), and is dropped without one.
 Yields segments as utterances finalize. A failure of the source, the engine or
@@ -1458,9 +1462,10 @@ file is multi-channel, and the free “me vs them” channel-trick diarizer.
 * **Parameters:**
   * **source** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [`CaptureSource`](_autosummary/hearing.interfaces.html.md#hearing.interfaces.CaptureSource)) – a file path or any [`CaptureSource`](_autosummary/hearing.interfaces.html.md#hearing.interfaces.CaptureSource).
   * **engine** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`STTEngine`](_autosummary/hearing.interfaces.html.md#hearing.interfaces.STTEngine)]) – STT engine (default: faster-whisper). Inject any `STTEngine`.
-  * **diarizer** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Diarizer`](_autosummary/hearing.interfaces.html.md#hearing.interfaces.Diarizer)]) – speaker labeller. `None` -> the channel trick is applied
+  * **diarizer** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Diarizer`](_autosummary/hearing.interfaces.html.md#hearing.interfaces.Diarizer), [`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[[`False`](https://docs.python.org/3/builtins/constants.html#False)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – speaker labeller. `None` -> the channel trick is applied
     automatically when channel info is present (mic=”me”, system=”them”).
     Inject a `PyannoteDiarizer` to separate individual remote speakers.
+    `False` -> hearing adds no labels (segments still carry their channel).
   * **agent** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`AgentConsumer`](_autosummary/hearing.interfaces.html.md#hearing.interfaces.AgentConsumer)]) – optional `AgentConsumer` run over the finished transcript
     (batch). Its output is stored under `transcript.meta['insight']`.
   * **language** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – force a language code (e.g. “en”); `None` = auto-detect.
@@ -2206,18 +2211,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 12:03 UTC** from commit 5f34827 on branch main, for **hearing 0.0.28** (from pyproject.toml).
+This documentation was built on **2026-12-23 15:14 UTC** from commit cb42c0e on branch main, for **hearing 0.0.29** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.28) is behind the latest release on PyPI (0.0.29): `pip install hearing` gives newer code than these docs describe.
+- The documented version (0.0.29) is behind the latest release on PyPI (0.0.30): `pip install hearing` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5f348271aed29e3ce85070594af23940d810b62b |
+| Commit              | cb42c0ed49768891ad92a063d1517b9851781ea4 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2228,15 +2233,15 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/hearing                                                            |
-| Run          | 51327148168                                                                   |
+| Run          | 51365598801                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 5f348271aed29e3ce85070594af23940d810b62b (in the history of the built commit) |
+| Event commit | cb42c0ed49768891ad92a063d1517b9851781ea4 (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.27  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -2255,14 +2260,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.29, newer than the documented version (0.0.28).
+Latest release: 0.0.30, newer than the documented version (0.0.29).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout 5f348271aed29e3ce85070594af23940d810b62b
-pip install "epythet==0.2.26"
+git checkout cb42c0ed49768891ad92a063d1517b9851781ea4
+pip install "epythet==0.2.27"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

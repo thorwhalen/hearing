@@ -1,17 +1,17 @@
 # About this build
 
-This documentation was built on **2026-12-23 12:03 UTC** from commit 5f34827 on branch main, for **hearing 0.0.28** (from pyproject.toml).
+This documentation was built on **2026-12-23 15:14 UTC** from commit cb42c0e on branch main, for **hearing 0.0.29** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.28) is behind the latest release on PyPI (0.0.29): `pip install hearing` gives newer code than these docs describe.
+- The documented version (0.0.29) is behind the latest release on PyPI (0.0.30): `pip install hearing` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5f348271aed29e3ce85070594af23940d810b62b |
+| Commit              | cb42c0ed49768891ad92a063d1517b9851781ea4 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,15 +22,15 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/hearing                                                            |
-| Run          | 51327148168                                                                   |
+| Run          | 51365598801                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 5f348271aed29e3ce85070594af23940d810b62b (in the history of the built commit) |
+| Event commit | cb42c0ed49768891ad92a063d1517b9851781ea4 (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.27  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -49,14 +49,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.29, newer than the documented version (0.0.28).
+Latest release: 0.0.30, newer than the documented version (0.0.29).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout 5f348271aed29e3ce85070594af23940d810b62b
-pip install "epythet==0.2.26"
+git checkout cb42c0ed49768891ad92a063d1517b9851781ea4
+pip install "epythet==0.2.27"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

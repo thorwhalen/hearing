@@ -10,6 +10,7 @@ script:
 ```default
 hearing transcribe meeting.wav
 hearing transcribe meeting.wav --model small --out notes.json
+hearing transcribe meeting.wav --no-split          # one mix, no "me" and "them"
 hearing transcribe meeting.wav --engine deepgram   # or openai / mlx / parakeet / whisperx
 hearing summarize meeting.wav            # transcribe + AI meeting notes
 hearing info                             # check what's installed/available
@@ -125,7 +126,7 @@ Transcribe an audio file to text or JSON.
   * **split** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – split mic/system channels for multi-channel files (me vs them).
   * **channels** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – which channels are you and which the others, as MIC:SYSTEM, e.g.
     “0:1,2”. Default: 0:1; in a file of four or more channels, 0,1:2,3.
-  * **diarize** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – apply the channel-trick “me vs them” labelling.
+  * **diarize** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – label each side “me” or “them” (needs the split).
   * **out** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – write to this path (.json -> JSON, else formatted text); else stdout.
   * **fmt** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – stdout/text format — “text” or “json”.
   * **save** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – persist the transcript to this store/folder (keyed by the file stem),
