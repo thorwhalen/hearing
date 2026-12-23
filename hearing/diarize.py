@@ -72,7 +72,7 @@ class PyannoteDiarizer:
     """Acoustic diarization via ``pyannote.audio`` (the upgrade path).
 
     Runs the pretrained pipeline over the audio, then assigns each segment the
-    speaker whose diarized turn overlaps it most (or the nearest close one). It runs on the *system* channel
+    speaker who talks most in it (or the nearest close one). It runs on the *system* channel
     only: ``MIC`` segments are labelled ``me_label`` for free (the channel trick),
     and the model is not run at all when there is nothing left to diarize. Pass
     the system-channel audio as ``audio`` (``transcribe`` does).
@@ -83,8 +83,8 @@ class PyannoteDiarizer:
     (scribed's ``diarize`` extra, which needs ``uv``), a Hugging Face token in
     ``HF_TOKEN`` and the pyannote model licenses accepted. ``model`` is a pyannote
     pipeline scribed knows (3.1, or community-1 with pyannote 4). Each segment takes the
-    turn overlapping it most, else the nearest one within ``nearest_s`` seconds
-    (``scribed.diarize.turn_for``), else it stays unlabelled.
+    speaker whose turns cover most of it together, else the nearest one within
+    ``nearest_s`` seconds (``scribed.diarize.turn_for``), else it stays unlabelled.
 
     Two seams: ``diarizer`` is scribed's ``(wav_path, **options) -> turns`` (default
     ``scribed.diarize.pyannote_diarizer(model=model)``), and ``pipeline`` is the
@@ -117,12 +117,17 @@ class PyannoteDiarizer:
     def check_config(self) -> None:
         """Raise on options that cannot work (``transcribe`` asks before it starts)."""
         self._check_no_pipeline_with_identify()
+        if self.pipeline is not None:
+            return
+        try:
+            from scribed.diarize import pyannote_diarizer, resolve_identify
+        except ImportError:  # the call says how to install it
+            return
         if isinstance(self.identify, str):
-            try:
-                from scribed.diarize import resolve_identify
-            except ImportError:  # the call says how to install it
-                return
             resolve_identify(self.identify)
+        if self.diarizer is None:
+            # Starts nothing, and refuses a model it does not know.
+            pyannote_diarizer(model=self.model)
 
     def _check_no_pipeline_with_identify(self) -> None:
         if self.pipeline is not None and self.identify is not None:
@@ -207,7 +212,7 @@ class PyannoteDiarizer:
         audio: Optional[np.ndarray] = None,
         sample_rate: Optional[int] = None,
     ) -> Iterable[TranscriptSegment]:
-        """Yield segments labelled: mic -> me, others -> most-overlapping (else nearest) speaker."""
+        """Yield segments labelled: mic -> me, others -> who talks most in them (else nearest)."""
         segments = [
             s.with_speaker(self.me_label)
             if s.speaker is None and s.channel is Channel.MIC
@@ -237,10 +242,27 @@ class PyannoteDiarizer:
             if seg.speaker is not None:
                 yield seg
                 continue
-            turn = turn_for(
-                seg.span.start_ms, seg.span.end_ms, turns, nearest_s=nearest_s * 1000
-            )
-            yield seg.with_speaker(turn.cluster) if turn else seg
+            start, end = seg.span.start_ms, seg.span.end_ms
+            speaker = _main_speaker(start, end, turns)
+            if speaker is None:
+                near = turn_for(start, end, turns, nearest_s=nearest_s * 1000)
+                speaker = near.cluster if near else None
+            yield seg if speaker is None else seg.with_speaker(speaker)
+
+
+def _main_speaker(start: float, end: float, turns) -> Optional[SpeakerLabel]:
+    """Whose turns cover most of ``[start, end]``, summed; None where no turn overlaps it.
+
+    >>> from scribed.diarize import Turn
+    >>> _main_speaker(0, 9.6, [Turn(0, 3, "A"), Turn(3.4, 6.4, "A"), Turn(6.4, 9.6, "B")])
+    'A'
+    """
+    talk: dict[SpeakerLabel, float] = {}
+    for turn in turns:
+        overlap = min(end, turn.end) - max(start, turn.start)
+        if overlap > 0:
+            talk[turn.cluster] = talk.get(turn.cluster, 0) + overlap
+    return max(talk, key=talk.get, default=None)
 
 
 # One thread at a time swaps the process-wide HF_TOKEN: overlapping swaps would restore

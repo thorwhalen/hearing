@@ -180,3 +180,91 @@ def test_live_diarizer_false_leaves_segments_unlabelled(two_turn_stereo):
     segs = _run_live(source, engine=FakeStreamingSTT(), diarizer=False)
     assert {s.channel for s in segs} == {Channel.MIC, Channel.SYSTEM}
     assert {s.speaker for s in segs} == {None}
+
+
+class _ReturnsEarly:
+    """Ends the first channel after one block; transcribes the other whole."""
+
+    def __init__(self):
+        self.streams = 0
+
+    async def stream_transcribe(self, frames, *, sample_rate):
+        self.streams += 1
+        first = self.streams == 1
+        async for _ in frames:
+            yield TranscriptSegment("x", TimeSpan(0, 10), meta={"final": True})
+            if first:
+                return
+
+
+@pytest.mark.parametrize("queue_max", [1, 2, 0])
+def test_an_engine_that_ends_early_ends_its_channel_only(two_turn_stereo, queue_max):
+    async def run():
+        source = StreamingFileCapture(two_turn_stereo, block_ms=20)
+        stream = live_transcribe(
+            source=source, engine=_ReturnsEarly(), audio_queue_max=queue_max
+        )
+        return [seg.speaker async for seg in stream]
+
+    speakers = asyncio.run(asyncio.wait_for(run(), timeout=10))
+    assert speakers.count(ME) == 1
+    assert speakers.count(THEM) == 100  # every 20 ms block of the 2 seconds
+
+
+class _CancelsItself:
+    async def stream_transcribe(self, frames, *, sample_rate):
+        async for _ in frames:
+            raise asyncio.CancelledError
+        yield
+
+
+class _SourceCancelsItself:
+    sample_rate = 16_000
+
+    async def astream(self):
+        raise asyncio.CancelledError
+        yield
+
+
+class _RaisesStopIteration:
+    def assign_speakers(self, segments, **_):
+        raise StopIteration
+
+
+@pytest.mark.parametrize(
+    "broken, error",
+    [
+        ({"engine": _CancelsItself()}, "cancelled itself"),
+        ({"source": _SourceCancelsItself()}, "cancelled itself"),
+        ({"diarizer": _RaisesStopIteration()}, "StopIteration"),
+    ],
+    ids=["engine", "source", "diarizer"],
+)
+def test_an_ending_that_is_not_an_error_never_hangs(two_turn_stereo, broken, error):
+    test_a_failure_is_raised_and_never_hangs(two_turn_stereo, broken, error)
+
+
+def test_a_consumer_that_is_cancelled_or_leaves_ends_everything(two_turn_stereo):
+    """A cancellation from outside is passed on, not reported as the engine's own."""
+
+    async def run(leave):
+        before = asyncio.all_tasks()
+        source = StreamingFileCapture(two_turn_stereo, block_ms=20)
+        stream = live_transcribe(
+            source=source, engine=_SegmentPerBlock(), segment_queue_max=1
+        )
+        async for _ in stream:
+            if leave:
+                break
+            await asyncio.sleep(3600)
+        await stream.aclose()
+        for _ in range(10):
+            await asyncio.sleep(0)
+        return asyncio.all_tasks() - before
+
+    async def cancelled():
+        with pytest.raises(asyncio.TimeoutError):
+            await asyncio.wait_for(run(leave=False), timeout=0.2)
+
+    assert asyncio.run(asyncio.wait_for(run(leave=True), timeout=10)) == set()
+    asyncio.run(asyncio.wait_for(cancelled(), timeout=10))

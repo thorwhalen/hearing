@@ -152,13 +152,15 @@ async def live_transcribe(
     ``on_segment`` is fired fire-and-forget; whatever it returns goes to
     ``on_insight(insight, segment)`` (sync or async), and is dropped without one.
     Yields segments as utterances finalize. A failure of the source, the engine or
-    the diarizer is raised to the consumer.
+    the diarizer is raised to the consumer (as a ``RuntimeError`` where it cancelled
+    itself). An engine that ends before the audio does ends its channel only.
 
     See the ``hearing-live-pipeline`` skill.
     """
     engine = engine or _default_engine()
     seg_q: asyncio.Queue = asyncio.Queue(maxsize=segment_queue_max)
     chan_queues: dict[Channel, asyncio.Queue] = {}
+    ended: set[Channel] = set()  # channels whose engine reads no more audio
     stt_tasks: list[asyncio.Task] = []
     agent_tasks: list[asyncio.Task] = []
     sample_rate = int(getattr(source, "sample_rate", 16_000))
@@ -166,9 +168,12 @@ async def live_transcribe(
     diarizer_lock = asyncio.Lock()  # one call at a time: it may keep state
 
     def _diarize_one(seg: TranscriptSegment) -> TranscriptSegment:
-        # Unpacked, not next(): a StopIteration cannot cross back from the thread
-        # (before Python 3.12.x the await never completes).
-        (labelled,) = diarizer.assign_speakers([seg], sample_rate=sample_rate)
+        # A StopIteration cannot cross back from the thread (before Python 3.12.x the
+        # await never completes): unpacked, not next(), and the diarizer's own renamed.
+        try:
+            (labelled,) = diarizer.assign_speakers([seg], sample_rate=sample_rate)
+        except StopIteration as error:
+            raise RuntimeError("the diarizer raised StopIteration") from error
         (labelled,) = ChannelTrickDiarizer().assign_speakers([labelled])
         return labelled
 
@@ -180,12 +185,30 @@ async def live_transcribe(
             yield blk
 
     async def _reporting_failure(work) -> None:
-        # Hand the error to the consumer: a dead channel task would stop draining its
-        # queue, and the router would wait on it for ever.
+        # Hand the error to the consumer, which would wait for ever on a dead task. The
+        # work has its own task to tell a CancelledError it raises itself (reported)
+        # from a cancellation of this one (passed on); 3.10 has no Task.cancelling().
+        task = asyncio.ensure_future(work)
         try:
-            await work
-        except Exception as error:  # noqa: BLE001 - re-raised by the consumer
-            await seg_q.put(error)
+            await asyncio.wait({task})
+        finally:
+            task.cancel()  # nothing to cancel once it is done
+        if task.cancelled():
+            await seg_q.put(
+                RuntimeError("the live pipeline's source or engine cancelled itself")
+            )
+        elif task.exception() is not None:
+            await seg_q.put(task.exception())
+
+    async def _run_channel(channel: Channel, q: asyncio.Queue) -> None:
+        try:
+            await _reporting_failure(_stt_for_channel(channel, q))
+        finally:
+            # The engine may have ended before the audio: free the router if it waits on
+            # a full queue, and have it skip this channel from now on.
+            ended.add(channel)
+            while not q.empty():
+                q.get_nowait()
 
     async def _stt_for_channel(channel: Channel, q: asyncio.Queue) -> None:
         default_diar = ChannelTrickDiarizer()
@@ -212,11 +235,12 @@ async def live_transcribe(
             if q is None:  # spin up a per-channel STT task on first sight
                 q = asyncio.Queue(maxsize=audio_queue_max)
                 chan_queues[channel] = q
-                work = _stt_for_channel(channel, q)
-                stt_tasks.append(asyncio.create_task(_reporting_failure(work)))
-            await q.put(np.asarray(frames))  # backpressure to the source
-        for q in chan_queues.values():
-            await q.put(None)  # sentinel each channel
+                stt_tasks.append(asyncio.create_task(_run_channel(channel, q)))
+            if channel not in ended:
+                await q.put(np.asarray(frames))  # backpressure to the source
+        for channel, q in chan_queues.items():
+            if channel not in ended:
+                await q.put(None)  # sentinel each channel
 
     async def _supervisor() -> None:
         await _router()
