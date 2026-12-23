@@ -1,17 +1,15 @@
 # About this build
 
-This documentation was built on **2026-12-22 19:42 UTC** from commit de177aa on branch main, for **hearing 0.0.25** (from pyproject.toml).
+This documentation was built on **2026-12-23 09:51 UTC** from commit b84b889 on branch main, for **hearing 0.0.26** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.25) is behind the latest release on PyPI (0.0.26): `pip install hearing` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | de177aac2373b33104ef0afe901c1d0835948edf |
+| Commit              | b84b8898845129ad3c12c5719d0902d1081e5b44 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +20,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/hearing                                                            |
-| Run          | 51151943029                                                                   |
+| Run          | 51302119012                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | de177aac2373b33104ef0afe901c1d0835948edf (in the history of the built commit) |
+| Event commit | b84b8898845129ad3c12c5719d0902d1081e5b44 (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +47,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.26, newer than the documented version (0.0.25).
+Latest release: 0.0.26, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout de177aac2373b33104ef0afe901c1d0835948edf
+git checkout b84b8898845129ad3c12c5719d0902d1081e5b44
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

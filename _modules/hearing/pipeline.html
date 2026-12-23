@@ -326,6 +326,7 @@
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">record_audio</span><span class="p">:</span>
         <span class="n">_check_can_record_audio</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
+    <span class="n">_check_diarizer</span><span class="p">(</span><span class="n">diarizer</span><span class="p">)</span>
     <span class="n">engine</span> <span class="o">=</span> <span class="n">engine</span> <span class="ow">or</span> <span class="n">_default_engine</span><span class="p">()</span>
     <span class="n">channels</span><span class="p">,</span> <span class="n">native_sr</span> <span class="o">=</span> <span class="n">_source_channels</span><span class="p">(</span>
         <span class="n">source</span><span class="p">,</span> <span class="n">split</span><span class="o">=</span><span class="n">split</span><span class="p">,</span> <span class="n">mic_channels</span><span class="o">=</span><span class="n">mic_channels</span><span class="p">,</span> <span class="n">system_channels</span><span class="o">=</span><span class="n">system_channels</span>
@@ -349,6 +350,8 @@
         <span class="n">segments</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
             <span class="n">diarizer</span><span class="o">.</span><span class="n">assign_speakers</span><span class="p">(</span><span class="n">segments</span><span class="p">,</span> <span class="n">audio</span><span class="o">=</span><span class="n">diar_audio</span><span class="p">,</span> <span class="n">sample_rate</span><span class="o">=</span><span class="n">native_sr</span><span class="p">)</span>
         <span class="p">)</span>
+        <span class="c1"># What the diarizer left unlabelled still has a side ("me" or "them").</span>
+        <span class="n">segments</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">ChannelTrickDiarizer</span><span class="p">()</span><span class="o">.</span><span class="n">assign_speakers</span><span class="p">(</span><span class="n">segments</span><span class="p">))</span>
 
     <span class="n">transcript</span> <span class="o">=</span> <span class="n">Transcript</span><span class="p">(</span>
         <span class="nb">tuple</span><span class="p">(</span><span class="n">segments</span><span class="p">),</span>
@@ -371,6 +374,11 @@
 
     <span class="k">return</span> <span class="n">transcript</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_diarizer</span><span class="p">(</span><span class="n">diarizer</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Diarizer</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Fail on a diarizer's bad configuration before any speech-to-text is spent."""</span>
+    <span class="nb">getattr</span><span class="p">(</span><span class="n">diarizer</span><span class="p">,</span> <span class="s2">"check_config"</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="kc">None</span><span class="p">)()</span>
 
 
 <div class="viewcode-block" id="live_transcribe">
@@ -416,6 +424,7 @@
         <span class="c1"># Unpacked, not next(): a StopIteration cannot cross back from the thread</span>
         <span class="c1"># (before Python 3.12.x the await never completes).</span>
         <span class="p">(</span><span class="n">labelled</span><span class="p">,)</span> <span class="o">=</span> <span class="n">diarizer</span><span class="o">.</span><span class="n">assign_speakers</span><span class="p">([</span><span class="n">seg</span><span class="p">],</span> <span class="n">sample_rate</span><span class="o">=</span><span class="n">sample_rate</span><span class="p">)</span>
+        <span class="p">(</span><span class="n">labelled</span><span class="p">,)</span> <span class="o">=</span> <span class="n">ChannelTrickDiarizer</span><span class="p">()</span><span class="o">.</span><span class="n">assign_speakers</span><span class="p">([</span><span class="n">labelled</span><span class="p">])</span>
         <span class="k">return</span> <span class="n">labelled</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_channel_frames</span><span class="p">(</span><span class="n">q</span><span class="p">:</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Queue</span><span class="p">):</span>
@@ -625,7 +634,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=1d9216c3"></script>
+</div><script src="../../_static/documentation_options.js?v=3d238c28"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

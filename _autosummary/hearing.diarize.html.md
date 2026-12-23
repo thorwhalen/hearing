@@ -80,8 +80,8 @@ time in a process. Tests use either seam, with no model and no token.
 `identify` names the voices it recognises (off by default): scribed’s
 `(wav_path, turns) -> {cluster: {"label", ...}}`, or a `"module:factory"`
 reference such as `"voxy.voiceprints:identifier"`. A matched cluster’s segments
-carry the person’s name, the others stay `spk_*` (as does a name equal to
-“me”, `me_label`, “them” or a `spk_` label). Needs `pip install 'voxy[who]'` for
+carry the person’s name, the others stay `spk_*` (as does a name that reads,
+whatever its case, as “me”, `me_label`, “them”, a channel or a `spk_` label). Needs `pip install 'voxy[who]'` for
 voxy’s. Names then go wherever the transcript does (a cloud agent included). An
 `identify` that raises fails the call. It cannot be combined with `pipeline`.
 
@@ -91,3 +91,10 @@ Yield segments labelled: mic -> me, others -> most-overlapping (else nearest) sp
 
 * **Return type:**
   [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`TranscriptSegment`](hearing.types.html.md#hearing.types.TranscriptSegment)]
+
+#### check_config()
+
+Raise on options that cannot work (`transcribe` asks before it starts).
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)

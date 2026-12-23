@@ -1,4 +1,4 @@
-> built 2026-12-22 19:42 UTC from de177aa (main) · hearing 0.0.25. Details: build_info.json
+> built 2026-12-23 09:51 UTC from b84b889 (main) · hearing 0.0.26. Details: build_info.json
 
 # index.html.md
 
@@ -1220,8 +1220,8 @@ time in a process. Tests use either seam, with no model and no token.
 `identify` names the voices it recognises (off by default): scribed’s
 `(wav_path, turns) -> {cluster: {"label", ...}}`, or a `"module:factory"`
 reference such as `"voxy.voiceprints:identifier"`. A matched cluster’s segments
-carry the person’s name, the others stay `spk_*` (as does a name equal to
-“me”, `me_label`, “them” or a `spk_` label). Needs `pip install 'voxy[who]'` for
+carry the person’s name, the others stay `spk_*` (as does a name that reads,
+whatever its case, as “me”, `me_label`, “them”, a channel or a `spk_` label). Needs `pip install 'voxy[who]'` for
 voxy’s. Names then go wherever the transcript does (a cloud agent included). An
 `identify` that raises fails the call. It cannot be combined with `pipeline`.
 
@@ -1231,6 +1231,13 @@ Yield segments labelled: mic -> me, others -> most-overlapping (else nearest) sp
 
 * **Return type:**
   [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`TranscriptSegment`](_autosummary/hearing.types.html.md#hearing.types.TranscriptSegment)]
+
+#### check_config()
+
+Raise on options that cannot work (`transcribe` asks before it starts).
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/hearing.interfaces.html.md
@@ -2160,18 +2167,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 19:42 UTC** from commit de177aa on branch main, for **hearing 0.0.25** (from pyproject.toml).
+This documentation was built on **2026-12-23 09:51 UTC** from commit b84b889 on branch main, for **hearing 0.0.26** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.25) is behind the latest release on PyPI (0.0.26): `pip install hearing` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | de177aac2373b33104ef0afe901c1d0835948edf |
+| Commit              | b84b8898845129ad3c12c5719d0902d1081e5b44 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2182,9 +2187,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/hearing                                                            |
-| Run          | 51151943029                                                                   |
+| Run          | 51302119012                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | de177aac2373b33104ef0afe901c1d0835948edf (in the history of the built commit) |
+| Event commit | b84b8898845129ad3c12c5719d0902d1081e5b44 (in the history of the built commit) |
 
 ## Tools
 
@@ -2209,13 +2214,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.26, newer than the documented version (0.0.25).
+Latest release: 0.0.26, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout de177aac2373b33104ef0afe901c1d0835948edf
+git checkout b84b8898845129ad3c12c5719d0902d1081e5b44
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
