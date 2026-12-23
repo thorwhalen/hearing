@@ -193,9 +193,9 @@ class PyannoteDiarizer:
         # A prefix ending in "_" (the default "spk_") is reserved whole; any other
         # one only as the labels of this recording's clusters, so "S" leaves "Sam".
         prefix = self.speaker_prefix.casefold()
-        reads_as_cluster = key in {f"{prefix}{str(c).casefold()}" for c in clusters} or (
-            prefix.endswith("_") and key.startswith(prefix)
-        )
+        reads_as_cluster = key in {
+            f"{prefix}{str(c).casefold()}" for c in clusters
+        } or (prefix.endswith("_") and key.startswith(prefix))
         if reads_as_cluster or key in {r.strip().casefold() for r in reserved if r}:
             return own
         return name
