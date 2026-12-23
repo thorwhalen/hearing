@@ -65,7 +65,9 @@ def _the_other_side(
 def _check_channels(data: np.ndarray, *named: Optional[Sequence[int]]) -> None:
     """Refuse named channels that a multi-channel file does not have."""
     n_ch = data.shape[1] if data.ndim > 1 else 1
-    absent = sorted({i for side in named if side is not None for i in side if not 0 <= i < n_ch})
+    absent = sorted(
+        {i for side in named if side is not None for i in side if not 0 <= i < n_ch}
+    )
     if absent and n_ch > 1:  # a mono file has no sides to name
         raise ValueError(
             f"No channel {absent} in a file of {n_ch} channels, counted from 0"
