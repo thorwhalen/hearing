@@ -1,4 +1,4 @@
-> built 2026-12-23 15:53 UTC from 2148ea1 (main) · hearing 0.0.30. Details: build_info.json
+> built 2026-12-30 10:24 UTC from a86a183 (main) · hearing 0.0.31. Details: build_info.json
 
 # index.html.md
 
@@ -148,7 +148,7 @@ The shared data spine is `hearing.types.TranscriptSegment` — a frozen, standof
 - **Live device capture verified on hardware** (`DeviceCapture` is written; needs a BlackHole + Aggregate Device) — see `hearing-audio-capture`.
 - **TypeScript frontend** (schema-driven transcript viewer + copilot overlay with zodal/acture) — see `hearing-frontend`.
 
-Full status in [`misc/docs/ROADMAP.md`]().
+Full status in [`misc/docs/ROADMAP.md`](misc/docs/ROADMAP.md).
 
 ## Web UI (HTTP API + React frontend)
 
@@ -2215,18 +2215,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 15:53 UTC** from commit 2148ea1 on branch main, for **hearing 0.0.30** (from pyproject.toml).
+This documentation was built on **2026-12-30 10:24 UTC** from commit a86a183 on branch main, for **hearing 0.0.31** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.30) is behind the latest release on PyPI (0.0.31): `pip install hearing` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 2148ea14a0bcae30974c8ced341c87d8cf7971ba |
+| Commit              | a86a183e6579000f84857c1b0230ac0d30848dc4 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2237,15 +2235,15 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | thorwhalen/hearing                                                            |
-| Run          | 51374041848                                                                   |
+| Run          | 52730021709                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 2148ea14a0bcae30974c8ced341c87d8cf7971ba (in the history of the built commit) |
+| Event commit | a86a183e6579000f84857c1b0230ac0d30848dc4 (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.28  |
+| epythet  | 0.2.36  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -2264,14 +2262,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.31, newer than the documented version (0.0.30).
+Latest release: 0.0.31, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/hearing && cd hearing
-git checkout 2148ea14a0bcae30974c8ced341c87d8cf7971ba
-pip install "epythet==0.2.28"
+git checkout a86a183e6579000f84857c1b0230ac0d30848dc4
+pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
