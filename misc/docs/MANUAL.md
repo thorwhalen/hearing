@@ -106,6 +106,13 @@ fiddly, the all-local mode in §4A — open `http://localhost:8000` directly —
 none of that friction.) (Browsers permit an HTTPS page to call
 `http://localhost`, and the local backend allows the cross-origin call.)
 
+**Which pages may call your backend.** Only its own page, the hosted UI and the
+Vite dev server on port 5173; anything else gets a 403. If you serve the UI from
+another address (another host or domain name, or another dev port), allow it:
+```bash
+HEARING_ALLOWED_ORIGINS=https://ui.example.com,http://localhost:5174 hearing serve
+```
+
 This is exactly "I get the code when I click it, and it runs on my local
 resources" — the server is a delivery mechanism, not a compute host.
 

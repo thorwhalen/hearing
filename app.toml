@@ -7,10 +7,10 @@
 display_name = "hearing"
 description = "Meeting transcription & AI copilot — UI on the server, compute on your machine."
 
-# Owner-only access: enlace_auth allows the app only for an authenticated user
-# whose email is in allowed_users (access=protected:user; see enlace base.py).
+# Admin-only access: enlace_auth allows the app only for an authenticated user in
+# the platform's @admins group (access=protected:user; see enlace base.py).
 access = "protected:user"
-allowed_users = ["thorwhalen@gmail.com"]
+allowed_users = ["@admins"]
 
 # Vite build output (relative to this app dir). enlace serves it; mounts at /hearing/.
 frontend_dir = "frontend/dist"

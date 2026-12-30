@@ -27,8 +27,8 @@ models, your audio, and any API keys never touch the server.
 ```
 
 Why this works: browsers permit an HTTPS page to call `http://localhost`
-(localhost is treated as a trustworthy origin), and the local backend already
-sends permissive CORS. **The server runs no compute and needs no API keys.**
+(localhost is treated as a trustworthy origin), and the local backend allows the
+hosted page's origin (see `HEARING_ALLOWED_ORIGINS` in the manual to add others). **The server runs no compute and needs no API keys.**
 
 ## Registering as an enlace app (local + server)
 
@@ -62,14 +62,13 @@ sends permissive CORS. **The server runs no compute and needs no API keys.**
    Then `enlace check` / `enlace list-apps` should show `hearing` mounting at
    `/hearing/`.
 
-## Auth — restricting to thorwhalen@gmail.com only
+## Auth — restricting to the platform's admins
 
 The platform has auth enabled (`[auth]` in `platform.toml`; sessions + a file
 store under `~/.enlace/platform_store`, per-app secrets in a gitignored `.env`).
-`access = "private"` gates the app. The exact owner-only mechanism (a shared
-password in `.env`, or an email/identity allowlist) is the **one thing to
-confirm with the enlace auth config** before going live — set it so only your
-session can open `/hearing/`. Until that's confirmed, keep it unpublished.
+`app.toml` sets `access = "protected:user"` and `allowed_users = ["@admins"]`, so
+only a signed-in platform admin can open `/hearing/`. To admit someone else, list
+their address there (e.g. `"you@example.com"`) or a group from `platform.toml`.
 
 ## Deploying
 

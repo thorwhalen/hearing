@@ -13,8 +13,8 @@ For the backend that feeds this UI see [[hearing-architecture]] (the orchestrato
 
 The whole frontend rests on two SSOT (single-source-of-truth) declarations, both schema-first:
 
-1. **zodal** — declare each UI *collection* once as a [Zod v4](https://zod.dev) schema. zodal infers the table columns, form fields, filters, state store, and data-access layer from that one declaration. You don't write column defs or filter widgets by hand. *(Read the local README at `/Users/thorwhalen/Dropbox/py/proj/i/_zodals/zodal/README.md` and the global **zodal-ecosystem** skill before writing zodal code.)*
-2. **acture** — declare each *operation* once as a command. It becomes a command-palette entry, a keyboard shortcut, an AI tool call, an MCP tool, an e2e test action, and (via the `acture` PyPI client) a Python call — all from one definition. *(Read `/Users/thorwhalen/Dropbox/py/proj/i/acture/README.md`.)*
+1. **zodal** — declare each UI *collection* once as a [Zod v4](https://zod.dev) schema. zodal infers the table columns, form fields, filters, state store, and data-access layer from that one declaration. You don't write column defs or filter widgets by hand. *(Read the local README at `$PP/i/_zodals/zodal/README.md` and the global **zodal-ecosystem** skill before writing zodal code.)*
+2. **acture** — declare each *operation* once as a command. It becomes a command-palette entry, a keyboard shortcut, an AI tool call, an MCP tool, an e2e test action, and (via the `acture` PyPI client) a Python call — all from one definition. *(Read `$PP/i/acture/README.md`.)*
 
 > **Novice note — what "headless" and "declarative" mean here.** zodal is *headless*: it produces plain configuration **objects** (which columns, which filters), never JSX/DOM. A renderer package (`zodal-ui-shadcn`) turns those objects into actual on-screen components. So "declarative" = you describe *what* the data is, and the library decides *how* to draw it. You change behavior by editing the schema, not by editing JSX.
 
@@ -193,5 +193,5 @@ The GD report's reference architecture (LiveKit Agents) publishes transcripts on
 
 - `references/from-research-reports.md` — the live-overlay / `lk.transcription` / RAG passages from both reports, with citation markers and URLs.
 - `references/key-links.md` — the key external repos and docs (zodal/acture local READMEs, LiveKit, Pluely/Glass/Natively, SSE/EventSource).
-- Local READMEs (read before coding): zodal `/Users/thorwhalen/Dropbox/py/proj/i/_zodals/zodal/README.md`, acture `/Users/thorwhalen/Dropbox/py/proj/i/acture/README.md`.
+- Local READMEs (read before coding): zodal `$PP/i/_zodals/zodal/README.md`, acture `$PP/i/acture/README.md`.
 - Global skills: **zodal-ecosystem** (where zodal code lives, DataProvider contract, adding renderers/adapters), **annotation-systems** (segment/diarization/interval modeling), **python-dispatching** (backend CLI/HTTP/UI), **python-storage** (`dol` stores for transcripts/recordings), **claude-api** (agent model choices).
