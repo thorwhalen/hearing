@@ -5,9 +5,9 @@ One line each.
 
 ## The user's own stack (read these FIRST)
 
-- **zodal** (local) — `/Users/thorwhalen/Dropbox/py/proj/i/_zodals/zodal/README.md` — schema-driven UI/state/data from one Zod v4 schema; `defineCollection()`, content-metadata bifurcation.
-- **zodal-ui-shadcn** (local) — `/Users/thorwhalen/Dropbox/py/proj/i/_zodals/zodal-ui-shadcn/README.md` — renderer registry mapping Zod types → shadcn React components.
-- **acture** (local) — `/Users/thorwhalen/Dropbox/py/proj/i/acture/README.md` — command-dispatch: one command → palette + hotkeys + AI tool + MCP + tests + Python client.
+- **zodal** (local) — `$PP/i/_zodals/zodal/README.md` — schema-driven UI/state/data from one Zod v4 schema; `defineCollection()`, content-metadata bifurcation.
+- **zodal-ui-shadcn** (local) — `$PP/i/_zodals/zodal-ui-shadcn/README.md` — renderer registry mapping Zod types → shadcn React components.
+- **acture** (local) — `$PP/i/acture/README.md` — command-dispatch: one command → palette + hotkeys + AI tool + MCP + tests + Python client.
 - **zodal-ecosystem** (global skill) — where zodal code lives, the `DataProvider<T>` contract, adding store adapters / UI renderers.
 - **Zod v4** — https://zod.dev — the schema library both zodal and acture build on.
 

@@ -25,6 +25,13 @@ describe('resolveApiBase', () => {
     expect(resolveApiBase('')).toBe('');
   });
 
+  it('an IP address -> same origin (served by the backend itself)', () => {
+    for (const host of ['127.0.0.1', '0.0.0.0', '192.168.1.20', '[::1]']) {
+      setLocation(host);
+      expect(resolveApiBase('')).toBe('');
+    }
+  });
+
   it('remote host -> local backend (compute is local)', () => {
     setLocation('thorwhalen.com');
     expect(resolveApiBase('')).toBe('http://localhost:8000');

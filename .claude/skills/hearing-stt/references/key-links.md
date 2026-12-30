@@ -51,7 +51,7 @@ Versions/pricing are volatile (June 2026 snapshot) — verify before pinning.
 
 ## User's local facade (prefer over new deps)
 
-- **`oa`** — `/Users/thorwhalen/Dropbox/py/proj/t/oa`
+- **`oa`** — `$PP/t/oa`
   `oa.audio.transcribe(audio_file_path, *, model="whisper-1", response_format=...)` returns a
   standardized `{'text', 'segments', ...}` dict. Wrap this for the OpenAI cloud adapter. Also
   has `transcription_to_srt`, `text_to_speech`. Check `oa.openai_specs` for current model ids/pricing.

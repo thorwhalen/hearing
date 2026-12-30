@@ -12,12 +12,18 @@ Endpoints:
 - ``POST /api/transcribe`` — multipart audio upload -> a meeting + its diarized
   segments (and an optional AI summary).
 
+Web pages may call it only from its own origin, the hosted UI and the dev server
+(``DEFAULT_ALLOWED_ORIGINS``); set ``HEARING_ALLOWED_ORIGINS`` (comma-separated)
+to add others. A request with any other ``Origin`` header gets a 403.
+
 Note: this module imports FastAPI at import time (it is the ``http`` extra), and
 deliberately does NOT use ``from __future__ import annotations`` — FastAPI needs
 real annotation objects, not stringized forward refs, to build its request models.
 """
 
 import asyncio
+import ipaddress
+import logging
 import os
 import sys
 import tempfile
@@ -27,13 +33,14 @@ from contextlib import asynccontextmanager, contextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlsplit
 
 from hearing.types import ME, THEM, Channel, Transcript
 
 try:
     from fastapi import FastAPI, File, Form, UploadFile
     from fastapi.middleware.cors import CORSMiddleware
-    from fastapi.responses import StreamingResponse
+    from fastapi.responses import JSONResponse, StreamingResponse
 except ImportError as e:  # pragma: no cover - guidance path
     raise ImportError(
         "The HTTP layer needs FastAPI. Install with: pip install 'hearing[http]'"
@@ -42,6 +49,53 @@ except ImportError as e:  # pragma: no cover - guidance path
 # Stable IDs derived deterministically from (meeting_id, index) so re-fetching the
 # same transcript yields stable segment ids (handy as React list keys).
 _SEGMENT_NS = uuid.UUID("e9b1c0de-0000-4000-8000-000000000000")
+
+# Web origins (other than the server's own) whose pages may call the API.
+DEFAULT_ALLOWED_ORIGINS = (
+    # The hosted UI, which calls the backend running on the user's machine.
+    "https://thorwhalen.com",
+    "https://www.thorwhalen.com",
+    "https://apps.thorwhalen.com",
+    # The frontend's Vite dev server (its proxy forwards the page's Origin).
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://[::1]:5173",
+)
+ALLOWED_ORIGINS_ENVVAR = "HEARING_ALLOWED_ORIGINS"
+_log = logging.getLogger(__name__)
+
+
+def _default_allowed_origins() -> list:
+    """The default origins, plus those listed in ``HEARING_ALLOWED_ORIGINS``."""
+    extra = os.environ.get(ALLOWED_ORIGINS_ENVVAR, "").split(",")
+    return [*DEFAULT_ALLOWED_ORIGINS, *filter(str.strip, extra)]
+
+
+def _is_own_origin(origin: str, host: str) -> bool:
+    """Is ``origin`` the page this server itself served under ``host``?
+
+    Only for ``localhost`` or an IP address: any other name can be pointed at this
+    machine by whoever controls its DNS, so matching ``Host`` proves nothing.
+
+    >>> _is_own_origin("http://localhost:8000", "localhost:8000")
+    True
+    >>> _is_own_origin("http://evil.example:8000", "evil.example:8000")
+    False
+    """
+    try:
+        parts = urlsplit(origin)
+    except ValueError:  # e.g. an unclosed IPv6 bracket
+        return False
+    if parts.netloc != host.lower():
+        return False
+    name = parts.hostname or ""
+    if name == "localhost":
+        return True
+    try:
+        ipaddress.ip_address(name)
+    except ValueError:
+        return False
+    return True
 
 
 @contextmanager
@@ -168,14 +222,19 @@ def create_app(
             by channel there. A diarizer that names people sends the names to every
             client, and to the agent when a client asks for a summary: with
             ``identify=``, pass an explicit ``cors_origins`` and ``agent``.
-        cors_origins: allowed CORS origins (default ``["*"]`` for local dev).
+        cors_origins: web origins allowed to call the API, besides the server's
+            own. ``None`` -> ``DEFAULT_ALLOWED_ORIGINS`` plus any listed in the
+            ``HEARING_ALLOWED_ORIGINS`` environment variable. ``["*"]`` -> any.
     """
     app = FastAPI(
         title="hearing", summary="Meeting transcription & AI agents", lifespan=_lifespan
     )
+    if cors_origins is None:
+        cors_origins = _default_allowed_origins()
+    allowed_origins = [o.strip().rstrip("/").lower() for o in cors_origins]
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=cors_origins or ["*"],
+        allow_origins=allowed_origins,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -330,6 +389,32 @@ def create_app(
         if request.method == "OPTIONS":
             response.headers["Access-Control-Allow-Private-Network"] = "true"
         return response
+
+    # CORS headers only hide a response: a browser still sends a plain form POST
+    # from any page. So refuse foreign origins outright (added last = runs first).
+    # Requests without an Origin (curl, scripts) are not from a foreign page's POST.
+    @app.middleware("http")
+    async def _refuse_foreign_origins(request, call_next):
+        origin = request.headers.get("origin")
+        if (
+            origin is None
+            or "*" in allowed_origins
+            or origin.lower() in allowed_origins
+            or _is_own_origin(origin.lower(), request.headers.get("host", ""))
+        ):
+            return await call_next(request)
+        _log.warning(
+            "Refused a request from origin %r; to allow it, add it to %s",
+            origin,
+            ALLOWED_ORIGINS_ENVVAR,
+        )
+        return JSONResponse(
+            {
+                "detail": f"Origin {origin} is not allowed. To allow it, add it to "
+                f"{ALLOWED_ORIGINS_ENVVAR} and restart `hearing serve`."
+            },
+            status_code=403,
+        )
 
     # Serve the built SPA if present, so `hearing serve` IS the whole app locally:
     # open http://localhost:8000 — UI + API on one origin (no CORS, no 404 traps).

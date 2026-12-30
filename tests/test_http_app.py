@@ -201,3 +201,69 @@ def test_shutdown_stops_the_speaker_embedder_too(monkeypatch):
     with TestClient(create_app(engine=FakeSTT())):
         pass
     assert closed == [True]
+
+
+def _post(client, *, origin, host="localhost:8000"):
+    files = {"file": ("meeting.wav", _stereo_wav_bytes(), "audio/wav")}
+    headers = {"Origin": origin, "Host": host}
+    return client.post("/api/transcribe", files=files, headers=headers)
+
+
+@pytest.mark.parametrize(
+    "origin, host",
+    [
+        ("https://elsewhere.example", "localhost:8000"),
+        ("null", "localhost:8000"),
+        ("http://localhost:9999", "localhost:8000"),
+        ("http://[", "localhost:8000"),
+        ("http://rebound.example:8000", "rebound.example:8000"),
+    ],
+)
+def test_a_foreign_origin_is_refused_before_any_work(origin, host):
+    class Untouched(FakeSTT):
+        def transcribe(self, *args, **kwargs):  # pragma: no cover
+            raise AssertionError("the engine must not run")
+
+    client = TestClient(create_app(engine=Untouched()))
+    r = _post(client, origin=origin, host=host)
+    assert r.status_code == 403
+    assert "access-control-allow-origin" not in r.headers
+
+
+@pytest.mark.parametrize(
+    "origin, host",
+    [
+        ("https://thorwhalen.com", "localhost:8000"),  # the hosted UI
+        ("http://localhost:5173", "127.0.0.1:8000"),  # the Vite dev proxy
+        ("http://localhost:8123", "localhost:8123"),  # its own page, any port
+        ("http://192.168.1.20:8000", "192.168.1.20:8000"),  # its own page, by IP
+    ],
+)
+def test_an_allowed_origin_is_answered(origin, host):
+    client = TestClient(create_app(engine=FakeSTT()))
+    assert _post(client, origin=origin, host=host).status_code == 200
+
+
+def test_preflight_follows_the_same_rule():
+    client = TestClient(create_app(engine=FakeSTT()))
+
+    def preflight(origin):
+        headers = {"Origin": origin, "Access-Control-Request-Method": "POST"}
+        return client.options("/api/transcribe", headers=headers)
+
+    ok = preflight("https://thorwhalen.com")
+    assert ok.status_code == 200
+    assert ok.headers["access-control-allow-origin"] == "https://thorwhalen.com"
+    assert ok.headers["access-control-allow-private-network"] == "true"
+    refused = preflight("https://elsewhere.example")
+    assert refused.status_code == 403
+    assert "access-control-allow-private-network" not in refused.headers
+
+
+def test_more_origins_can_be_set(monkeypatch):
+    monkeypatch.setenv("HEARING_ALLOWED_ORIGINS", "https://ui.example.com/, ")
+    client = TestClient(create_app(engine=FakeSTT()))
+    r = _post(client, origin="https://ui.example.com")
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] == "https://ui.example.com"
+    assert _post(client, origin="https://thorwhalen.com").status_code == 200
