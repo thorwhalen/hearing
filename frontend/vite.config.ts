@@ -10,6 +10,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    strictPort: true, // the backend allows this port's origin, not a fallback one
     fs: { allow: ['..'] },
     proxy: {
       '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true },

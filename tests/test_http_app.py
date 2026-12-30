@@ -215,6 +215,7 @@ def _post(client, *, origin, host="localhost:8000"):
         ("https://elsewhere.example", "localhost:8000"),
         ("null", "localhost:8000"),
         ("http://localhost:9999", "localhost:8000"),
+        ("http://[", "localhost:8000"),
         ("http://rebound.example:8000", "rebound.example:8000"),
     ],
 )

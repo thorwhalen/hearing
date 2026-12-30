@@ -23,6 +23,7 @@ real annotation objects, not stringized forward refs, to build its request model
 
 import asyncio
 import ipaddress
+import logging
 import os
 import sys
 import tempfile
@@ -61,6 +62,7 @@ DEFAULT_ALLOWED_ORIGINS = (
     "http://[::1]:5173",
 )
 ALLOWED_ORIGINS_ENVVAR = "HEARING_ALLOWED_ORIGINS"
+_log = logging.getLogger(__name__)
 
 
 def _default_allowed_origins() -> list:
@@ -80,9 +82,13 @@ def _is_own_origin(origin: str, host: str) -> bool:
     >>> _is_own_origin("http://evil.example:8000", "evil.example:8000")
     False
     """
-    if urlsplit(origin).netloc != host.lower():
+    try:
+        parts = urlsplit(origin)
+    except ValueError:  # e.g. an unclosed IPv6 bracket
         return False
-    name = urlsplit(origin).hostname or ""
+    if parts.netloc != host.lower():
+        return False
+    name = parts.hostname or ""
     if name == "localhost":
         return True
     try:
@@ -397,6 +403,11 @@ def create_app(
             or _is_own_origin(origin.lower(), request.headers.get("host", ""))
         ):
             return await call_next(request)
+        _log.warning(
+            "Refused a request from origin %r; to allow it, add it to %s",
+            origin,
+            ALLOWED_ORIGINS_ENVVAR,
+        )
         return JSONResponse(
             {
                 "detail": f"Origin {origin} is not allowed. To allow it, add it to "

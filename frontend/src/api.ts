@@ -27,13 +27,15 @@ export interface TranscribeResponse {
 }
 
 // Resolve the API base URL. An explicit setting always wins. Otherwise: served
-// from localhost (dev / `hearing serve`) → same origin; served from a remote host
+// from localhost or an IP address (dev / `hearing serve`) → same origin; served from a remote host
 // (e.g. thorwhalen.com/hearing) → your LOCAL backend, since compute runs locally.
 export function resolveApiBase(apiBase?: string): string {
   if (apiBase) return apiBase;
   if (typeof location !== 'undefined') {
     const h = location.hostname;
-    if (h && h !== 'localhost' && h !== '127.0.0.1' && h !== '[::1]') {
+    // A bare IP (IPv4, or bracketed IPv6) is `hearing serve` itself, e.g. over the LAN.
+    const isIp = /^\d+\.\d+\.\d+\.\d+$/.test(h) || h?.startsWith('[');
+    if (h && h !== 'localhost' && !isIp) {
       return 'http://localhost:8000';
     }
   }
